@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/theme/drive_profit_theme.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
+import '../../../core/utils/tab_reloadable.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../../models/lancamento_model.dart';
 
 class RelatoriosPage extends StatefulWidget {
@@ -16,7 +17,10 @@ class RelatoriosPage extends StatefulWidget {
   State<RelatoriosPage> createState() => _RelatoriosPageState();
 }
 
-class _RelatoriosPageState extends State<RelatoriosPage> {
+class _RelatoriosPageState extends State<RelatoriosPage>
+    implements TabReloadable {
+  bool carregando = true;
+
   String filtroSelecionado = 'dia';
 
   DateTime dataSelecionada = DateTime.now();
@@ -41,6 +45,9 @@ class _RelatoriosPageState extends State<RelatoriosPage> {
     super.initState();
     carregarRelatorio();
   }
+
+  @override
+  Future<void> reloadOnTabFocus() => carregarRelatorio();
 
   double toDouble(String valor) {
     if (valor.isEmpty) return 0;
@@ -104,7 +111,10 @@ class _RelatoriosPageState extends State<RelatoriosPage> {
 
     lista.sort((a, b) => a.data.compareTo(b.data));
 
+    if (!mounted) return;
+
     todosLancamentos = lista;
+    carregando = false;
 
     aplicarFiltro();
   }
@@ -181,302 +191,261 @@ class _RelatoriosPageState extends State<RelatoriosPage> {
     });
   }
 
-  Widget botaoFiltro(String valor, String texto) {
-    final selecionado = filtroSelecionado == valor;
+  String capitalizar(String texto) {
+    if (texto.isEmpty) return texto;
+    return '${texto[0].toUpperCase()}${texto.substring(1)}';
+  }
 
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            filtroSelecionado = valor;
-          });
-          aplicarFiltro();
-        },
-        child: Container(
-          height: 46,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          decoration: BoxDecoration(
-            color: selecionado
-                ? Theme.of(context).colorScheme.primary
-                : context.driveProfitPalette.cardTint,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: context.driveProfitPalette.border),
-          ),
-          child: Center(
-            child: Text(
-              texto,
-              style: TextStyle(
-                color: selecionado
-                    ? Colors.white
-                    : context.driveProfitPalette.title,
-                fontWeight: FontWeight.bold,
+  DateTime inicioDaSemana(DateTime data) =>
+      data.subtract(Duration(days: data.weekday - 1));
+
+  String rotuloPeriodo() {
+    switch (filtroSelecionado) {
+      case 'semana':
+        final inicio = inicioDaSemana(semanaSelecionada);
+        final fim = inicio.add(const Duration(days: 6));
+        return '${formatarDataCurta(inicio)} – ${formatarDataCurta(fim)}';
+      case 'mes':
+        return capitalizar(formatarMesAno(mesSelecionado));
+      default:
+        return formatarData(dataSelecionada);
+    }
+  }
+
+  void deslocarPeriodo(int direcao) {
+    setState(() {
+      switch (filtroSelecionado) {
+        case 'semana':
+          semanaSelecionada = semanaSelecionada.add(
+            Duration(days: 7 * direcao),
+          );
+        case 'mes':
+          mesSelecionado = DateTime(
+            mesSelecionado.year,
+            mesSelecionado.month + direcao,
+          );
+        default:
+          dataSelecionada = dataSelecionada.add(Duration(days: direcao));
+      }
+    });
+    aplicarFiltro();
+  }
+
+  Future<void> escolherPeriodo() async {
+    final inicial = switch (filtroSelecionado) {
+      'semana' => semanaSelecionada,
+      'mes' => mesSelecionado,
+      _ => dataSelecionada,
+    };
+
+    final data = await showDatePicker(
+      context: context,
+      initialDate: inicial,
+      firstDate: DateTime(2025),
+      lastDate: DateTime(2100),
+      initialDatePickerMode: filtroSelecionado == 'mes'
+          ? DatePickerMode.year
+          : DatePickerMode.day,
+    );
+
+    if (data == null || !mounted) return;
+
+    setState(() {
+      switch (filtroSelecionado) {
+        case 'semana':
+          semanaSelecionada = data;
+        case 'mes':
+          mesSelecionado = DateTime(data.year, data.month);
+        default:
+          dataSelecionada = data;
+      }
+    });
+    aplicarFiltro();
+  }
+
+  Widget seletorPeriodo(Translate tr) {
+    return Row(
+      children: [
+        AppIconButton(
+          icon: AppIcons.chevronLeft,
+          semanticLabel: tr('Período anterior'),
+          onPressed: () => deslocarPeriodo(-1),
+        ),
+        Expanded(
+          child: AppPressable(
+            onTap: escolherPeriodo,
+            haptic: AppHaptic.selection,
+            semanticLabel: '${tr('Selecionar período')}: ${rotuloPeriodo()}',
+            excludeChildSemantics: true,
+            child: SizedBox(
+              height: AppSpacing.minTouchTarget,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    AppIcons.calendar,
+                    size: 16,
+                    color: AppColors.textTertiary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      rotuloPeriodo(),
+                      style: AppTypography.bodyStrong,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ),
+        AppIconButton(
+          icon: AppIcons.chevronRight,
+          semanticLabel: tr('Próximo período'),
+          onPressed: () => deslocarPeriodo(1),
+        ),
+      ],
     );
   }
 
-  Widget cardIndicador(String titulo, String valor) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 6),
-          Text(
-            valor,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget seletorPeriodo() {
-    final tr = AppLocalizations.of(context).text;
-
-    if (filtroSelecionado == 'dia') {
-      return Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        child: ElevatedButton(
-          onPressed: () async {
-            final data = await showDatePicker(
-              context: context,
-              initialDate: dataSelecionada,
-              firstDate: DateTime(2025),
-              lastDate: DateTime(2100),
-            );
-
-            if (data != null) {
-              setState(() {
-                dataSelecionada = data;
-              });
-              aplicarFiltro();
-            }
-          },
-          child: Text(
-            tr(
-              'Selecionar dia: {date}',
-              params: {'date': formatarData(dataSelecionada)},
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (filtroSelecionado == 'semana') {
-      final inicioSemana = semanaSelecionada.subtract(
-        Duration(days: semanaSelecionada.weekday - 1),
-      );
-      final fimSemana = inicioSemana.add(const Duration(days: 6));
-
-      return Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        child: ElevatedButton(
-          onPressed: () async {
-            final data = await showDatePicker(
-              context: context,
-              initialDate: semanaSelecionada,
-              firstDate: DateTime(2025),
-              lastDate: DateTime(2100),
-            );
-
-            if (data != null) {
-              setState(() {
-                semanaSelecionada = data;
-              });
-              aplicarFiltro();
-            }
-          },
-          child: Text(
-            tr(
-              'Semana: {start} até {end}',
-              params: {
-                'start': formatarData(inicioSemana),
-                'end': formatarData(fimSemana),
-              },
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: ElevatedButton(
-        onPressed: () async {
-          final data = await showDatePicker(
-            context: context,
-            initialDate: mesSelecionado,
-            firstDate: DateTime(2025),
-            lastDate: DateTime(2100),
-            initialDatePickerMode: DatePickerMode.year,
-          );
-
-          if (data != null) {
-            setState(() {
-              mesSelecionado = DateTime(data.year, data.month);
-            });
-            aplicarFiltro();
-          }
-        },
-        child: Text(
-          tr(
-            'Selecionar mês: {month}',
-            params: {'month': formatarMesAno(mesSelecionado)},
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget graficoLucroAcumulado() {
-    final tr = AppLocalizations.of(context).text;
-
-    if (lancamentosFiltrados.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: DriveProfitTheme.tintedCardDecoration(context),
-        child: Text(tr('Ainda não há dados suficientes para o gráfico.')),
-      );
-    }
-
-    final listaOrdenada = [...lancamentosFiltrados];
-    listaOrdenada.sort((a, b) => a.data.compareTo(b.data));
+  List<ChartBar> serieLucroAcumulado() {
+    final listaOrdenada = [...lancamentosFiltrados]
+      ..sort((a, b) => a.data.compareTo(b.data));
 
     double acumulado = 0;
-    final acumulados = <double>[];
-
-    for (final item in listaOrdenada) {
+    return listaOrdenada.map((item) {
       acumulado += item.lucro;
-      acumulados.add(acumulado);
-    }
-
-    final maiorValor = acumulados
-        .map((e) => e.abs())
-        .fold<double>(
-          0,
-          (anterior, atual) => atual > anterior ? atual : anterior,
-        );
-
-    final maximo = maiorValor == 0 ? 1.0 : maiorValor;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Lucro acumulado'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 220,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(listaOrdenada.length, (index) {
-                final valor = acumulados[index];
-                final altura = (valor.abs() / maximo) * 140;
-                final positivo = valor >= 0;
-
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          formatarMoeda(valor),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: positivo
-                                ? context.driveProfitPalette.profit
-                                : context.driveProfitPalette.loss,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          height: altura < 8 ? 8 : altura,
-                          decoration: BoxDecoration(
-                            color: positivo
-                                ? context.driveProfitPalette.profit
-                                : context.driveProfitPalette.loss,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          formatarDataCurta(
-                            DateTime.parse(listaOrdenada[index].data),
-                          ),
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-        ],
-      ),
-    );
+      final data = DateTime.parse(item.data);
+      return ChartBar(
+        label: formatarDataCurta(data),
+        detail: formatarData(data),
+        value: acumulado,
+      );
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final tr = AppLocalizations.of(context).text;
+    final negativo = lucroLiquido < 0;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Relatórios')), centerTitle: true),
-      body: RefreshIndicator(
-        onRefresh: carregarRelatorio,
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            Text(
-              tr('Acompanhe seu desempenho'),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                botaoFiltro('dia', tr('DIA')),
-                botaoFiltro('semana', tr('SEMANA')),
-                botaoFiltro('mes', tr('MÊS')),
-              ],
-            ),
-            const SizedBox(height: 16),
-            seletorPeriodo(),
-            cardIndicador(tr('FATURAMENTO'), formatarMoeda(faturamento)),
-            cardIndicador(tr('DESPESAS TOTAIS'), formatarMoeda(despesasTotais)),
-            cardIndicador(tr('LUCRO LÍQUIDO'), formatarMoeda(lucroLiquido)),
-            cardIndicador(tr('MÉDIA/DIA'), formatarMoeda(mediaPorDia)),
-            cardIndicador(
-              tr('KM rodados'),
-              '${kmRodados.toStringAsFixed(1)} km',
-            ),
-            cardIndicador(tr('HORAS'), horasTotalFormatada),
-            cardIndicador(tr('COMBUSTÍVEL'), formatarMoeda(combustivel)),
-            cardIndicador(tr('POR HORA'), formatarMoeda(porHora)),
-            cardIndicador(tr('DIAS TRABALHADOS'), diasTrabalhados.toString()),
-            const SizedBox(height: 18),
-            graficoLucroAcumulado(),
+    return ScreenContainer(
+      title: tr('Relatórios'),
+      subtitle: tr('Acompanhe seu desempenho'),
+      onRefresh: carregarRelatorio,
+      children: [
+        AppSegmentedControl<String>(
+          value: filtroSelecionado,
+          segments: [
+            AppSegment(value: 'dia', label: tr('Dia')),
+            AppSegment(value: 'semana', label: tr('Semana')),
+            AppSegment(value: 'mes', label: tr('Mês')),
           ],
+          onChanged: (valor) {
+            setState(() => filtroSelecionado = valor);
+            aplicarFiltro();
+          },
         ),
-      ),
+        const SizedBox(height: AppSpacing.xs),
+        seletorPeriodo(tr),
+        const SizedBox(height: AppSpacing.md),
+        if (carregando)
+          const ScreenSkeleton()
+        else ...[
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Lucro líquido'), style: AppTypography.label),
+                  const SizedBox(height: AppSpacing.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatarMoeda(lucroLiquido),
+                      style: AppTypography.display.copyWith(
+                        color: negativo
+                            ? AppColors.loss
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    '${tr('Dias trabalhados')}: $diasTrabalhados',
+                    style: AppTypography.callout,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          BentoGrid(
+            children: [
+              MetricTile(
+                icon: AppIcons.revenue,
+                label: tr('Faturamento'),
+                value: formatarMoeda(faturamento),
+              ),
+              MetricTile(
+                icon: AppIcons.expense,
+                label: tr('Despesas totais'),
+                value: formatarMoeda(despesasTotais),
+              ),
+              MetricTile(
+                icon: AppIcons.calendar,
+                label: tr('Média por dia'),
+                value: formatarMoeda(mediaPorDia),
+              ),
+              MetricTile(
+                icon: AppIcons.time,
+                label: tr('Por hora'),
+                value: formatarMoeda(porHora),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppListGroup(
+            children: [
+              AppListItem(
+                icon: AppIcons.distance,
+                title: tr('KM rodados'),
+                value: '${kmRodados.toStringAsFixed(1)} km',
+              ),
+              AppListItem(
+                icon: AppIcons.time,
+                title: tr('Horas'),
+                value: horasTotalFormatada,
+              ),
+              AppListItem(
+                icon: AppIcons.fuel,
+                title: tr('Combustível'),
+                value: formatarMoeda(combustivel),
+              ),
+            ],
+          ),
+          if (filtroSelecionado != 'dia') ...[
+            SectionHeader(title: tr('Lucro acumulado')),
+            AppCard(
+              child: lancamentosFiltrados.isEmpty
+                  ? EmptyState(
+                      compact: true,
+                      icon: AppIcons.reports,
+                      title: tr(
+                        'Ainda não há dados suficientes para o gráfico.',
+                      ),
+                    )
+                  : AppBarChart(
+                      bars: serieLucroAcumulado(),
+                      formatValue: formatarMoeda,
+                    ),
+            ),
+          ],
+        ],
+      ],
     );
   }
 }

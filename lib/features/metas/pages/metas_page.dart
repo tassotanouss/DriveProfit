@@ -4,11 +4,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
-import '../../../core/widgets/summary_card.dart';
+import '../../../core/widgets/widgets.dart';
 
 class MetasPage extends StatefulWidget {
   const MetasPage({super.key});
@@ -64,7 +60,6 @@ class _MetasPageState extends State<MetasPage> {
   }
 
   void calcularAPartirDaMetaMensal() {
-    final tr = AppLocalizations.of(context).text;
     final mensal = toDouble(mensalController.text);
     final diasMes = diasNoMesAtual();
 
@@ -75,18 +70,9 @@ class _MetasPageState extends State<MetasPage> {
       diariaController.text = metaDiaria.toStringAsFixed(2);
       semanalController.text = metaSemanal.toStringAsFixed(2);
     });
-
-    mostrarFeedback(
-      type: FormFeedbackType.info,
-      title: tr('Metas recalculadas'),
-      message: tr(
-        'Usamos a meta mensal como base para estimar seus valores diários e semanais.',
-      ),
-    );
   }
 
   void calcularAPartirDaMetaSemanal() {
-    final tr = AppLocalizations.of(context).text;
     final semanal = toDouble(semanalController.text);
 
     setState(() {
@@ -96,18 +82,9 @@ class _MetasPageState extends State<MetasPage> {
       diariaController.text = metaDiaria.toStringAsFixed(2);
       mensalController.text = metaMensal.toStringAsFixed(2);
     });
-
-    mostrarFeedback(
-      type: FormFeedbackType.info,
-      title: tr('Metas recalculadas'),
-      message: tr(
-        'Usamos a meta semanal como referência para preencher os demais períodos.',
-      ),
-    );
   }
 
   void calcularAPartirDaMetaDiaria() {
-    final tr = AppLocalizations.of(context).text;
     final diaria = toDouble(diariaController.text);
     final diasMes = diasNoMesAtual();
 
@@ -118,14 +95,6 @@ class _MetasPageState extends State<MetasPage> {
       semanalController.text = metaSemanal.toStringAsFixed(2);
       mensalController.text = metaMensal.toStringAsFixed(2);
     });
-
-    mostrarFeedback(
-      type: FormFeedbackType.info,
-      title: tr('Metas recalculadas'),
-      message: tr(
-        'Usamos a meta diária como base para projetar sua semana e seu mês.',
-      ),
-    );
   }
 
   Future<void> salvarMetas() async {
@@ -167,25 +136,24 @@ class _MetasPageState extends State<MetasPage> {
       possuiMetasSalvas = true;
     });
 
-    mostrarFeedback(
-      type: FormFeedbackType.success,
-      title: jaPossuiaMetas ? tr('Metas atualizadas') : tr('Metas salvas'),
-      message: tr('Seus objetivos financeiros foram registrados com sucesso.'),
-    );
+    setState(() {
+      feedbackType = null;
+      feedbackTitle = null;
+      feedbackMessage = null;
+    });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          jaPossuiaMetas
-              ? tr('Metas atualizadas com sucesso.')
-              : tr('Metas salvas com sucesso.'),
-        ),
-      ),
+    AppToast.show(
+      context,
+      message: jaPossuiaMetas
+          ? tr('Metas atualizadas com sucesso.')
+          : tr('Metas salvas com sucesso.'),
     );
   }
 
   Future<void> carregarMetas() async {
     final prefs = await AppPreferences.load();
+
+    if (!mounted) return;
 
     setState(() {
       metaDiaria = prefs.getDouble('metaDiaria') ?? 0;
@@ -212,47 +180,6 @@ class _MetasPageState extends State<MetasPage> {
     );
   }
 
-  Widget buildResumoMetas() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final larguraCard = constraints.maxWidth >= 720
-            ? (constraints.maxWidth - 16) / 3
-            : constraints.maxWidth;
-
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            SizedBox(
-              width: larguraCard,
-              child: SummaryCard(
-                title: 'Meta diÃ¡ria',
-                value: formatarMoeda(metaDiaria),
-                compact: true,
-              ),
-            ),
-            SizedBox(
-              width: larguraCard,
-              child: SummaryCard(
-                title: 'Meta semanal',
-                value: formatarMoeda(metaSemanal),
-                compact: true,
-              ),
-            ),
-            SizedBox(
-              width: larguraCard,
-              child: SummaryCard(
-                title: 'Meta mensal',
-                value: formatarMoeda(metaMensal),
-                compact: true,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   void dispose() {
     diariaController.dispose();
@@ -268,122 +195,94 @@ class _MetasPageState extends State<MetasPage> {
         ? tr('Atualizar metas')
         : tr('Salvar metas');
     final currency = CurrencyScope.of(context);
-    final metaDiariaHint = currency.inputExample(250);
-    final metaSemanalHint = currency.inputExample(1750);
-    final metaMensalHint = currency.inputExample(8000);
+    final autovalidate = tentouSalvar
+        ? AutovalidateMode.onUserInteraction
+        : AutovalidateMode.disabled;
+    const teclado = TextInputType.numberWithOptions(decimal: true);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Metas')), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Form(
+    return ScreenContainer(
+      title: tr('Metas'),
+      children: [
+        if (feedbackType != null &&
+            feedbackTitle != null &&
+            feedbackMessage != null)
+          FormFeedbackBanner(
+            title: feedbackTitle!,
+            message: feedbackMessage!,
+            type: feedbackType!,
+          ),
+        Text(
+          tr(
+            'Preencha apenas uma meta base. O app recalcula os outros períodos automaticamente.',
+          ),
+          style: AppTypography.callout,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (feedbackType != null &&
-                  feedbackTitle != null &&
-                  feedbackMessage != null)
-                FormFeedbackBanner(
-                  title: feedbackTitle!,
-                  message: feedbackMessage!,
-                  type: feedbackType!,
-                ),
-              FormSectionCard(
-                title: tr('Planejamento de ganhos'),
-                subtitle: tr(
-                  'Preencha apenas uma meta base. O app recalcula os outros períodos automaticamente.',
-                ),
-                icon: Icons.flag_outlined,
-                child: Column(
-                  children: [
-                    AppTextField(
-                      label: tr('Meta diária'),
-                      hint: metaDiariaHint,
-                      controller: diariaController,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      validator: validarMeta,
-                      onChanged: (_) => calcularAPartirDaMetaDiaria(),
-                    ),
-                    AppTextField(
-                      label: tr('Meta semanal'),
-                      hint: metaSemanalHint,
-                      controller: semanalController,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      validator: validarMeta,
-                      onChanged: (_) => calcularAPartirDaMetaSemanal(),
-                    ),
-                    AppTextField(
-                      label: tr('Meta mensal'),
-                      hint: metaMensalHint,
-                      controller: mensalController,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      validator: validarMeta,
-                      onChanged: (_) => calcularAPartirDaMetaMensal(),
-                    ),
-                  ],
-                ),
+              AppTextField(
+                label: tr('Meta diária'),
+                hint: currency.inputExample(250),
+                controller: diariaController,
+                autovalidateMode: autovalidate,
+                keyboardType: teclado,
+                prefixText: currency.inputPrefix,
+                validator: validarMeta,
+                onChanged: (_) => calcularAPartirDaMetaDiaria(),
               ),
-              FormSectionCard(
-                title: tr('Resumo das metas'),
-                subtitle: tr(
-                  'Os valores abaixo mostram como suas metas ficaram distribuídas.',
-                ),
-                icon: Icons.insights_outlined,
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        SummaryCard(
-                          title: tr('Meta diária'),
-                          value: formatarMoeda(metaDiaria),
-                          compact: true,
-                          expanded: true,
-                        ),
-                        SummaryCard(
-                          title: tr('Meta semanal'),
-                          value: formatarMoeda(metaSemanal),
-                          compact: true,
-                          expanded: true,
-                        ),
-                        SummaryCard(
-                          title: tr('Meta mensal'),
-                          value: formatarMoeda(metaMensal),
-                          compact: true,
-                          expanded: true,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    AppButton(label: acaoPrincipal, onPressed: salvarMetas),
-                  ],
-                ),
+              AppTextField(
+                label: tr('Meta semanal'),
+                hint: currency.inputExample(1750),
+                controller: semanalController,
+                autovalidateMode: autovalidate,
+                keyboardType: teclado,
+                prefixText: currency.inputPrefix,
+                validator: validarMeta,
+                onChanged: (_) => calcularAPartirDaMetaSemanal(),
               ),
+              AppTextField(
+                label: tr('Meta mensal'),
+                hint: currency.inputExample(8000),
+                controller: mensalController,
+                autovalidateMode: autovalidate,
+                keyboardType: teclado,
+                textInputAction: TextInputAction.done,
+                prefixText: currency.inputPrefix,
+                validator: validarMeta,
+                onChanged: (_) => calcularAPartirDaMetaMensal(),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppButton(label: acaoPrincipal, onPressed: salvarMetas),
             ],
           ),
         ),
-      ),
+        SectionHeader(
+          title: tr('Resumo das metas'),
+          subtitle: tr(
+            'Os valores abaixo mostram como suas metas ficaram distribuídas.',
+          ),
+        ),
+        AppListGroup(
+          children: [
+            AppListItem(
+              title: tr('Meta diária'),
+              value: formatarMoeda(metaDiaria),
+            ),
+            AppListItem(
+              title: tr('Meta semanal'),
+              value: formatarMoeda(metaSemanal),
+            ),
+            AppListItem(
+              title: tr('Meta mensal'),
+              value: formatarMoeda(metaMensal),
+              emphasized: true,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/utils/custos_fixos_helper.dart';
-import '../../../core/theme/drive_profit_theme.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
+import '../../../core/utils/tab_reloadable.dart';
+import '../../../core/utils/custos_fixos_helper.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../../models/lancamento_model.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -17,7 +18,9 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage>
+    implements TabReloadable {
+  bool carregando = true;
   double custoDiario = 0;
   double totalMensalCustosFixos = 0;
   int diasDoMesAtual = 30;
@@ -51,6 +54,9 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
     carregarDashboard();
   }
+
+  @override
+  Future<void> reloadOnTabFocus() => carregarDashboard();
 
   Future<void> carregarDashboard() async {
     final prefs = await AppPreferences.load();
@@ -135,7 +141,10 @@ class _DashboardPageState extends State<DashboardPage> {
           !dataSemHora.isAfter(hojeSemHora);
     }).toList();
 
+    if (!mounted) return;
+
     setState(() {
+      carregando = false;
       totalMensalCustosFixos = totalCustosFixos;
       custoDiario = custoFixoDiarioCalculado;
       diasDoMesAtual = diasDoMes;
@@ -206,7 +215,7 @@ class _DashboardPageState extends State<DashboardPage> {
     return capitalizar(DateFormat(pattern, locale).format(DateTime.now()));
   }
 
-  List<_GraficoDiaItem> gerarSerieUltimos7Dias() {
+  List<ChartBar> gerarSerieUltimos7Dias() {
     final agora = DateTime.now();
     final hojeSemHora = DateTime(agora.year, agora.month, agora.day);
     final mapaPorData = <String, LancamentoModel>{};
@@ -220,21 +229,16 @@ class _DashboardPageState extends State<DashboardPage> {
       final chave = DateFormat('yyyy-MM-dd').format(data);
       final lancamento = mapaPorData[chave];
 
-      return _GraficoDiaItem(
+      return ChartBar(
         label: abreviarDiaSemana(data),
-        valor: lancamento?.lucro ?? 0,
+        detail: capitalizar(
+          DateFormat(
+            'EEEE, d MMM',
+            AppLocalizations.dateLocaleOf(context),
+          ).format(data),
+        ),
+        value: lancamento?.lucro ?? 0,
       );
-    });
-  }
-
-  List<double> gerarEscalaEixoY(double maximo) {
-    if (maximo <= 0) {
-      return [0, 1, 2, 3];
-    }
-
-    return List.generate(4, (index) {
-      final fator = (3 - index) / 3;
-      return maximo * fator;
     });
   }
 
@@ -253,91 +257,179 @@ class _DashboardPageState extends State<DashboardPage> {
     return arrecadado >= meta;
   }
 
-  Widget secaoTitulo(String titulo) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(titulo, style: Theme.of(context).textTheme.titleLarge),
-    );
-  }
+  Widget _hero(Translate tr) {
+    final negativo = lucroHoje < 0;
+    final progresso = progressoMeta(faturamentoHoje, metaDiaria);
 
-  Widget cardMeta({
-    required String titulo,
-    required double meta,
-    required double arrecadado,
-  }) {
-    final tr = AppLocalizations.of(context).text;
-    final progresso = progressoMeta(arrecadado, meta);
-    final faltante = valorFaltante(arrecadado, meta);
-    final concluiu = bateuMeta(arrecadado, meta);
-    final porcentagem = (progresso * 100).clamp(0, 999).toDouble();
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(titulo, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          Text(tr('Meta: {value}', params: {'value': formatarMoeda(meta)})),
+          Row(
+            children: [
+              Icon(
+                negativo ? AppIcons.loss : AppIcons.profit,
+                size: 16,
+                color: negativo ? AppColors.loss : AppColors.textTertiary,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                negativo ? tr('Prejuízo do dia') : tr('Lucro do dia'),
+                style: AppTypography.label,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatarMoeda(lucroHoje),
+              style: AppTypography.display.copyWith(
+                color: negativo ? AppColors.loss : AppColors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             tr(
-              'Arrecadado: {value}',
-              params: {'value': formatarMoeda(arrecadado)},
+              'Faturamento: {value}',
+              params: {'value': formatarMoeda(faturamentoHoje)},
             ),
+            style: AppTypography.callout,
           ),
-          Text(
-            tr('Falta: {value}', params: {'value': formatarMoeda(faltante)}),
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progresso > 1 ? 1 : progresso,
-              minHeight: 10,
+          if (metaDiaria > 0) ...[
+            const SizedBox(height: AppSpacing.lg),
+            AppProgressBar(value: progresso, semanticLabel: tr('Meta diária')),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr(
+                      '{value}% da meta',
+                      params: {
+                        'value': (progresso * 100)
+                            .clamp(0, 999)
+                            .toStringAsFixed(0),
+                      },
+                    ),
+                    style: AppTypography.caption,
+                  ),
+                ),
+                Text(
+                  tr(
+                    'Meta: {value}',
+                    params: {'value': formatarMoeda(metaDiaria)},
+                  ),
+                  style: AppTypography.caption,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr(
-              '{value}% da meta',
-              params: {'value': porcentagem.toStringAsFixed(1)},
-            ),
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            concluiu ? tr('Meta batida') : tr('Meta ainda não atingida'),
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: concluiu
-                  ? context.driveProfitPalette.profit
-                  : Colors.orange.shade700,
-            ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget cardDestaqueCustosFixos() {
-    final tr = AppLocalizations.of(context).text;
+  Widget _goalRow({
+    required String titulo,
+    required double meta,
+    required double arrecadado,
+    required Translate tr,
+  }) {
+    final definida = meta > 0;
+    final concluiu = bateuMeta(arrecadado, meta);
+    final progresso = progressoMeta(arrecadado, meta);
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.all(16),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
+    final String status;
+    final Color statusColor;
+    if (!definida) {
+      status = tr('Meta não definida');
+      statusColor = AppColors.textTertiary;
+    } else if (concluiu) {
+      status = tr('Meta batida');
+      statusColor = AppColors.success;
+    } else {
+      status = tr(
+        'Falta: {value}',
+        params: {'value': formatarMoeda(valorFaltante(arrecadado, meta))},
+      );
+      statusColor = AppColors.textSecondary;
+    }
+
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(titulo, style: AppTypography.body)),
+                if (definida)
+                  Text(
+                    '${(progresso * 100).clamp(0, 999).toStringAsFixed(0)}%',
+                    style: AppTypography.bodyStrong,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppProgressBar(
+              value: progresso,
+              color: concluiu ? AppColors.success : AppColors.accent,
+              semanticLabel: titulo,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: AppSpacing.sm,
+                runSpacing: 2,
+                children: [
+                  Text(
+                    status,
+                    style: AppTypography.caption.copyWith(color: statusColor),
+                  ),
+                  Text(
+                    definida
+                        ? '${formatarMoeda(arrecadado)} / ${formatarMoeda(meta)}'
+                        : formatarMoeda(arrecadado),
+                    style: AppTypography.caption,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _custosFixos(Translate tr) {
+    final progresso = totalMensalCustosFixos <= 0
+        ? 0.0
+        : custosFixosCobertosNoMes / totalMensalCustosFixos;
+
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(tr('Custos fixos restantes no mês'), style: AppTypography.label),
+          const SizedBox(height: AppSpacing.xs),
           Text(
-            tr('Custos fixos restantes no mês'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            formatarMoeda(custosFixosRestantesNoMes),
+            style: AppTypography.metric,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.md),
+          AppProgressBar(
+            value: progresso,
+            color: AppColors.success,
+            semanticLabel: tr('Custos fixos'),
+          ),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             tr(
               '{covered} de {total} já cobertos',
@@ -346,182 +438,26 @@ class _DashboardPageState extends State<DashboardPage> {
                 'total': formatarMoeda(totalMensalCustosFixos),
               },
             ),
-            style: const TextStyle(fontSize: 14),
+            style: AppTypography.caption,
           ),
-          const SizedBox(height: 10),
-          Text(
-            formatarMoeda(custosFixosRestantesNoMes),
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.md),
+          const Divider(),
+          const SizedBox(height: AppSpacing.md),
           Text(
             tr(
               'Média diária necessária neste mês: {value}',
               params: {'value': formatarMoeda(lucroMedioDiarioNecessario)},
             ),
-            style: const TextStyle(fontSize: 14),
+            style: AppTypography.callout,
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget cardResumoMensal({
-    required String titulo,
-    required String valor,
-    required IconData icone,
-  }) {
-    return Expanded(
-      child: Container(
-        height: 110,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.all(10),
-        decoration: DriveProfitTheme.cardDecoration(context),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icone, size: 26),
-            const SizedBox(height: 8),
-            Text(
-              titulo,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              valor,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget graficoUltimos7Dias() {
-    final tr = AppLocalizations.of(context).text;
-
-    if (ultimos7Dias.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: DriveProfitTheme.tintedCardDecoration(context),
-        child: Text(
-          tr('Ainda não há lançamentos suficientes para mostrar o gráfico.'),
-          style: TextStyle(fontSize: 14),
-        ),
-      );
-    }
-
-    final serie = gerarSerieUltimos7Dias();
-
-    final maiorValor = serie
-        .map((e) => e.valor.abs())
-        .fold<double>(
-          0,
-          (anterior, atual) => atual > anterior ? atual : anterior,
-        );
-
-    final maximo = maiorValor == 0 ? 1.0 : maiorValor;
-    final escalaY = gerarEscalaEixoY(maximo);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          const SizedBox(height: AppSpacing.xxs),
           Text(
-            tr('Lucro dos últimos 7 dias'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 260,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 56,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: escalaY
-                        .map(
-                          (valor) => Text(
-                            formatarMoeda(valor),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: serie.map((item) {
-                      final altura = (item.valor.abs() / maximo) * 150;
-                      final positivo = item.valor >= 0;
-
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                item.valor.toStringAsFixed(0),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: positivo
-                                      ? context.driveProfitPalette.profit
-                                      : context.driveProfitPalette.loss,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                height: 170,
-                                alignment: Alignment.bottomCenter,
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    left: BorderSide(
-                                      color: context.driveProfitPalette.border,
-                                    ),
-                                    bottom: BorderSide(
-                                      color: context.driveProfitPalette.border,
-                                    ),
-                                  ),
-                                ),
-                                child: Container(
-                                  height: altura < 8 ? 8 : altura,
-                                  decoration: BoxDecoration(
-                                    color: positivo
-                                        ? context.driveProfitPalette.profit
-                                        : context.driveProfitPalette.loss,
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                item.label,
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
+            tr(
+              'Baseado em {days} dias no mês atual',
+              params: {'days': diasDoMesAtual.toString()},
+            ),
+            style: AppTypography.caption.copyWith(
+              color: AppColors.textTertiary,
             ),
           ),
         ],
@@ -532,177 +468,109 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     final tr = AppLocalizations.of(context).text;
-    final dataHojeFormatada = formatarCabecalhoHoje();
 
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: false,
-        title: const Text(
-          "DriveProfit",
-          style: TextStyle(
-            color: DriveProfitTheme.primaryColor,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: carregarDashboard,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              dataHojeFormatada,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 20),
-            Text(tr('Custo fixo diário'), style: TextStyle(fontSize: 16)),
-            Text(
-              formatarMoeda(custoDiario),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr(
-                'Baseado em {days} dias no mês atual',
-                params: {'days': diasDoMesAtual.toString()},
+    return ScreenContainer(
+      title: tr('Hoje'),
+      subtitle: formatarCabecalhoHoje(),
+      onRefresh: carregarDashboard,
+      children: carregando
+          ? const [ScreenSkeleton()]
+          : [
+              _hero(tr),
+              const SizedBox(height: AppSpacing.sm),
+              BentoGrid(
+                children: [
+                  MetricTile(
+                    icon: AppIcons.rides,
+                    label: tr('Corridas'),
+                    value: corridasHoje.toString(),
+                  ),
+                  MetricTile(
+                    icon: AppIcons.distance,
+                    label: tr('KM rodados'),
+                    value: '${kmHoje.toStringAsFixed(1)} km',
+                  ),
+                  MetricTile(
+                    icon: AppIcons.time,
+                    label: tr('Horas'),
+                    value: horasHoje,
+                  ),
+                  MetricTile(
+                    icon: AppIcons.fixedCost,
+                    label: tr('Custo fixo diário'),
+                    value: formatarMoeda(custoDiario),
+                  ),
+                ],
               ),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 30),
-            Row(
-              children: [
-                InfoBox(
-                  title: tr('Faturamento'),
-                  value: formatarMoeda(faturamentoHoje),
-                ),
-                InfoBox(title: tr('Lucro'), value: formatarMoeda(lucroHoje)),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                InfoBox(
-                  title: tr('KM rodados'),
-                  value: kmHoje.toStringAsFixed(1),
-                ),
-                InfoBox(title: tr('Horas'), value: horasHoje),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                InfoBox(title: tr('Corridas'), value: corridasHoje.toString()),
-                const Expanded(child: SizedBox()),
-              ],
-            ),
-            const SizedBox(height: 24),
-            cardDestaqueCustosFixos(),
-            secaoTitulo(tr('Metas')),
-            cardMeta(
-              titulo: tr('Meta diária'),
-              meta: metaDiaria,
-              arrecadado: faturamentoHoje,
-            ),
-            cardMeta(
-              titulo: tr('Meta semanal'),
-              meta: metaSemanal,
-              arrecadado: faturamentoSemana,
-            ),
-            cardMeta(
-              titulo: tr('Meta mensal'),
-              meta: metaMensal,
-              arrecadado: faturamentoMes,
-            ),
-            const SizedBox(height: 8),
-            secaoTitulo(tr('Resumo mensal')),
-            Row(
-              children: [
-                cardResumoMensal(
-                  titulo: tr('Faturamento Mensal'),
-                  valor: formatarMoeda(faturamentoMes),
-                  icone: Icons.attach_money,
-                ),
-                cardResumoMensal(
-                  titulo: tr('Despesas Mensais'),
-                  valor: formatarMoeda(despesasMes),
-                  icone: Icons.money_off,
-                ),
-                cardResumoMensal(
-                  titulo: tr('Lucro Mensal'),
-                  valor: formatarMoeda(lucroMes),
-                  icone: Icons.trending_up,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                cardResumoMensal(
-                  titulo: tr('Custo fixo diário'),
-                  valor: formatarMoeda(custoDiario),
-                  icone: Icons.calendar_view_day_outlined,
-                ),
-                cardResumoMensal(
-                  titulo: tr('Lucro diário médio'),
-                  valor: formatarMoeda(lucroMedioDiarioNecessario),
-                  icone: Icons.insights_outlined,
-                ),
-                const Expanded(child: SizedBox()),
-              ],
-            ),
-            const SizedBox(height: 24),
-            secaoTitulo(tr('Últimos 7 dias')),
-            graficoUltimos7Dias(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GraficoDiaItem {
-  final String label;
-  final double valor;
-
-  const _GraficoDiaItem({required this.label, required this.valor});
-}
-
-class InfoBox extends StatelessWidget {
-  final String title;
-  final String value;
-
-  const InfoBox({super.key, required this.title, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        height: 95,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: DriveProfitTheme.cardDecoration(context),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12),
+              SectionHeader(title: tr('Metas')),
+              AppListGroup(
+                children: [
+                  _goalRow(
+                    titulo: tr('Meta diária'),
+                    meta: metaDiaria,
+                    arrecadado: faturamentoHoje,
+                    tr: tr,
+                  ),
+                  _goalRow(
+                    titulo: tr('Meta semanal'),
+                    meta: metaSemanal,
+                    arrecadado: faturamentoSemana,
+                    tr: tr,
+                  ),
+                  _goalRow(
+                    titulo: tr('Meta mensal'),
+                    meta: metaMensal,
+                    arrecadado: faturamentoMes,
+                    tr: tr,
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                value,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
+              SectionHeader(
+                title: tr('Últimos 7 dias'),
+                subtitle: tr('Lucro dos últimos 7 dias'),
               ),
+              AppCard(
+                child: ultimos7Dias.isEmpty
+                    ? EmptyState(
+                        compact: true,
+                        icon: AppIcons.reports,
+                        title: tr('Nenhum lançamento salvo ainda.'),
+                        message: tr(
+                          'Ainda não há lançamentos suficientes para mostrar o gráfico.',
+                        ),
+                      )
+                    : AppBarChart(
+                        bars: gerarSerieUltimos7Dias(),
+                        formatValue: formatarMoeda,
+                      ),
+              ),
+              SectionHeader(title: tr('Resumo mensal')),
+              AppListGroup(
+                children: [
+                  AppListItem(
+                    icon: AppIcons.revenue,
+                    title: tr('Faturamento Mensal'),
+                    value: formatarMoeda(faturamentoMes),
+                  ),
+                  AppListItem(
+                    icon: AppIcons.expense,
+                    title: tr('Despesas Mensais'),
+                    value: formatarMoeda(despesasMes),
+                  ),
+                  AppListItem(
+                    icon: lucroMes < 0 ? AppIcons.loss : AppIcons.profit,
+                    title: tr('Lucro Mensal'),
+                    value: formatarMoeda(lucroMes),
+                    valueColor: lucroMes < 0
+                        ? AppColors.loss
+                        : AppColors.profit,
+                    emphasized: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _custosFixos(tr),
             ],
-          ),
-        ),
-      ),
     );
   }
 }

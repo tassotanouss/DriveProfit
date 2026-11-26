@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
+import '../../../core/widgets/widgets.dart';
 import '../services/auth_service.dart';
+import '../widgets/auth_layout.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key, this.initialEmail});
@@ -116,59 +114,55 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Widget build(BuildContext context) {
     final tr = AppLocalizations.of(context).text;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Recuperar senha')), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Form(
+    return AuthLayout(
+      title: tr('Recuperar senha'),
+      subtitle: tr(
+        'Informe o e-mail da conta para receber o link de redefinição.',
+      ),
+      children: [
+        if (feedbackType != null &&
+            feedbackTitle != null &&
+            feedbackMessage != null)
+          FormFeedbackBanner(
+            title: feedbackTitle!,
+            message: feedbackMessage!,
+            type: feedbackType!,
+          ),
+        Form(
           key: _formKey,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (feedbackType != null &&
-                  feedbackTitle != null &&
-                  feedbackMessage != null)
-                FormFeedbackBanner(
-                  title: feedbackTitle!,
-                  message: feedbackMessage!,
-                  type: feedbackType!,
+              AppTextField(
+                label: tr('E-mail de acesso'),
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                hint: tr('nome@exemplo.com'),
+                prefixIcon: AppIcons.mail,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.done,
+                helperText: tr(
+                  'Use exatamente o mesmo e-mail cadastrado. Se a mensagem não chegar, confira Spam, Lixeira e Promoções.',
                 ),
-              FormSectionCard(
-                title: tr('Recuperação de acesso'),
-                subtitle: tr(
-                  'Informe o e-mail da conta para receber o link de redefinição.',
-                ),
-                icon: Icons.mark_email_read_outlined,
-                child: Column(
-                  children: [
-                    AppTextField(
-                      label: tr('E-mail de acesso'),
-                      controller: emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      hint: tr('nome@exemplo.com'),
-                      helperText: tr(
-                        'Use exatamente o mesmo e-mail cadastrado. Se a mensagem não chegar, confira Spam, Lixeira e Promoções.',
-                      ),
-                      isFormField: true,
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      validator: (value) =>
-                          FormValidators.validateEmail(value, translate: tr),
-                    ),
-                    const SizedBox(height: 10),
-                    AppButton(
-                      label: enviando
-                          ? tr('Enviando...')
-                          : tr('Enviar link de recuperação'),
-                      onPressed: enviando ? null : enviarLink,
-                    ),
-                  ],
-                ),
+                autovalidateMode: tentouEnviar
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
+                onSubmitted: (_) {
+                  if (!enviando) enviarLink();
+                },
+                validator: (value) =>
+                    FormValidators.validateEmail(value, translate: tr),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppButton(
+                label: tr('Enviar link de recuperação'),
+                loading: enviando,
+                onPressed: enviarLink,
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

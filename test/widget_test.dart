@@ -2,6 +2,7 @@ import 'package:app/core/localization/app_locale_scope.dart';
 import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/core/theme/drive_profit_theme.dart';
 import 'package:app/core/utils/currency_scope.dart';
+import 'package:app/core/widgets/app_select_field.dart';
 import 'package:app/features/auth/pages/signup_page.dart';
 import 'package:app/features/home/pages/home_page.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ void main() {
         child: CurrencyScope(
           controller: currencyController,
           child: MaterialApp(
-            theme: DriveProfitTheme.lightTheme(),
+            theme: DriveProfitTheme.darkTheme(),
             locale: localeController.value,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -60,7 +61,7 @@ void main() {
           child: CurrencyScope(
             controller: currencyController,
             child: MaterialApp(
-              theme: DriveProfitTheme.lightTheme(),
+              theme: DriveProfitTheme.darkTheme(),
               locale: localeController.value,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -75,7 +76,7 @@ void main() {
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
 
-      final currencyField = find.byType(DropdownButtonFormField<String>).last;
+      final currencyField = find.byType(AppSelectField<String>);
       await tester.scrollUntilVisible(
         currencyField,
         200,
@@ -87,8 +88,10 @@ void main() {
       await tester.tap(find.text('Dolar americano (US\$)').last);
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byIcon(Icons.save_outlined));
-      await tester.tap(find.byIcon(Icons.save_outlined));
+      final saveButton = find.text('Salvar configurações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Metas'));

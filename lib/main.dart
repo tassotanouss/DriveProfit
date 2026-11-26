@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/localization/app_locale_scope.dart';
@@ -10,6 +11,7 @@ import 'features/auth/widgets/auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(DriveProfitTheme.systemOverlay);
   await initializeDateFormatting();
 
   final firebaseBootstrap = await FirebaseBootstrapResult.initialize();
@@ -49,7 +51,13 @@ class DriveProfitApp extends StatelessWidget {
             return MaterialApp(
               debugShowCheckedModeBanner: false,
               title: 'DriveProfit',
-              theme: DriveProfitTheme.lightTheme(),
+              theme: DriveProfitTheme.darkTheme(),
+              themeMode: ThemeMode.dark,
+              builder: (context, child) =>
+                  AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: DriveProfitTheme.systemOverlay,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
               locale: locale,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,

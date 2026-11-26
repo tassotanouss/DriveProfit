@@ -6,12 +6,9 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
-import '../../../core/widgets/language_selector_field.dart';
+import '../../../core/widgets/widgets.dart';
 import '../services/auth_service.dart';
+import '../widgets/auth_layout.dart';
 import 'forgot_password_page.dart';
 import 'signup_page.dart';
 
@@ -28,7 +25,6 @@ class _LoginPageState extends State<LoginPage> {
   final senhaController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  bool ocultarSenha = true;
   bool tentouEnviar = false;
   bool enviando = false;
   FormFeedbackType? feedbackType;
@@ -142,133 +138,103 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final tr = l.text;
+    final tr = AppLocalizations.of(context).text;
+    final autovalidate = tentouEnviar
+        ? AutovalidateMode.onUserInteraction
+        : AutovalidateMode.disabled;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Entrar')), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Form(
+    return AuthLayout(
+      title: tr('Acesse sua conta'),
+      subtitle: tr('Use seu e-mail e sua senha cadastrados para continuar.'),
+      footer: AuthSwitchPrompt(
+        question: tr('Ainda não tem conta?'),
+        actionLabel: tr('Criar conta'),
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SignupPage()),
+          );
+        },
+      ),
+      children: [
+        if (feedbackType != null &&
+            feedbackTitle != null &&
+            feedbackMessage != null)
+          FormFeedbackBanner(
+            title: feedbackTitle!,
+            message: feedbackMessage!,
+            type: feedbackType!,
+          ),
+        Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (feedbackType != null &&
-                  feedbackTitle != null &&
-                  feedbackMessage != null)
-                FormFeedbackBanner(
-                  title: feedbackTitle!,
-                  message: feedbackMessage!,
-                  type: feedbackType!,
-                ),
-              FormSectionCard(
-                title: tr('Idioma do aplicativo'),
-                subtitle: tr('Você pode trocar o idioma antes de entrar.'),
-                icon: Icons.language_outlined,
-                child: const LanguageSelectorField(),
+              AppTextField(
+                label: tr('E-mail de acesso'),
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                hint: tr('nome@exemplo.com'),
+                prefixIcon: AppIcons.mail,
+                autofillHints: const [AutofillHints.email],
+                autovalidateMode: autovalidate,
+                validator: (value) =>
+                    FormValidators.validateEmail(value, translate: tr),
               ),
-              FormSectionCard(
-                title: tr('Acesse sua conta'),
-                subtitle: tr(
-                  'Use seu e-mail e sua senha cadastrados para continuar.',
-                ),
-                icon: Icons.login_outlined,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppTextField(
-                      label: tr('E-mail de acesso'),
-                      controller: emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      hint: tr('nome@exemplo.com'),
-                      helperText: tr('Digite o e-mail usado no cadastro.'),
-                      isFormField: true,
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      validator: (value) =>
-                          FormValidators.validateEmail(value, translate: tr),
-                    ),
-                    AppTextField(
-                      label: tr('Senha'),
-                      controller: senhaController,
-                      obscureText: ocultarSenha,
-                      hint: tr('Sua senha de acesso'),
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return tr('Informe sua senha para entrar.');
-                        }
-                        return null;
-                      },
-                      suffixIcon: IconButton(
-                        onPressed: () {
-                          setState(() {
-                            ocultarSenha = !ocultarSenha;
-                          });
+              AppTextField(
+                label: tr('Senha'),
+                controller: senhaController,
+                obscureText: true,
+                hint: tr('Sua senha de acesso'),
+                prefixIcon: AppIcons.lock,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                autovalidateMode: autovalidate,
+                bottomSpacing: AppSpacing.xxs,
+                onSubmitted: (_) {
+                  if (!enviando) entrar();
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return tr('Informe sua senha para entrar.');
+                  }
+                  return null;
+                },
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AppButton(
+                  label: tr('Esqueci minha senha'),
+                  variant: AppButtonVariant.ghost,
+                  size: AppButtonSize.compact,
+                  expand: false,
+                  onPressed: enviando
+                      ? null
+                      : () {
+                          final normalizedEmail = FormValidators.normalizeEmail(
+                            emailController.text,
+                          );
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ForgotPasswordPage(
+                                initialEmail: normalizedEmail,
+                              ),
+                            ),
+                          );
                         },
-                        icon: Icon(
-                          ocultarSenha
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    AppButton(
-                      label: enviando
-                          ? tr('Entrando...')
-                          : tr('Entrar no aplicativo'),
-                      onPressed: enviando ? null : entrar,
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: enviando
-                            ? null
-                            : () {
-                                final normalizedEmail =
-                                    FormValidators.normalizeEmail(
-                                      emailController.text,
-                                    );
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ForgotPasswordPage(
-                                      initialEmail: normalizedEmail,
-                                    ),
-                                  ),
-                                );
-                              },
-                        child: Text(tr('Esqueci minha senha')),
-                      ),
-                    ),
-                  ],
                 ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(tr('Ainda não tem conta?')),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SignupPage()),
-                      );
-                    },
-                    child: Text(tr('Criar conta')),
-                  ),
-                ],
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                label: tr('Entrar no aplicativo'),
+                loading: enviando,
+                onPressed: entrar,
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

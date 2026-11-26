@@ -1,287 +1,223 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-class DriveProfitTheme {
-  static const Color primaryColor = Color(0xFF1F8A5B);
-  static const Color backgroundColor = Color(0xFFF4F7F3);
-  static const Color cardColor = Color(0xFFFFFFFF);
-  static const Color cardTintColor = Color(0xFFE8F3EC);
-  static const Color profitColor = Color(0xFF1F8A5B);
-  static const Color lossColor = Color(0xFFD04F4F);
-  static const Color titleColor = Color(0xFF163828);
-  static const Color subtitleColor = Color(0xFF647067);
-  static const Color borderColor = Color(0xFFD7E4DB);
+import 'app_tokens.dart';
 
-  static ThemeData lightTheme() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryColor,
-      brightness: Brightness.light,
-      primary: primaryColor,
-      surface: cardColor,
-    ).copyWith(
-      secondary: const Color(0xFF6FB792),
-      error: lossColor,
+export 'app_tokens.dart';
+
+/// Tema Material derivado dos tokens. Os componentes de `core/widgets` usam
+/// os tokens diretamente; este tema cobre os widgets nativos que ainda
+/// aparecem (date picker, dropdown, scrollbars, seleção de texto etc.).
+abstract final class DriveProfitTheme {
+  static const SystemUiOverlayStyle systemOverlay = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: AppColors.background,
+    systemNavigationBarIconBrightness: Brightness.light,
+  );
+
+  static ThemeData darkTheme() {
+    const colorScheme = ColorScheme.dark(
+      primary: AppColors.accent,
+      onPrimary: AppColors.onAccent,
+      secondary: AppColors.accent,
+      onSecondary: AppColors.onAccent,
+      surface: AppColors.surface,
+      onSurface: AppColors.textPrimary,
+      onSurfaceVariant: AppColors.textSecondary,
+      surfaceContainerLowest: AppColors.background,
+      surfaceContainerLow: AppColors.backgroundSecondary,
+      surfaceContainer: AppColors.surface,
+      surfaceContainerHigh: AppColors.surfaceElevated,
+      surfaceContainerHighest: AppColors.surfaceElevated,
+      outline: AppColors.border,
+      outlineVariant: AppColors.border,
+      error: AppColors.error,
+      onError: AppColors.onAccent,
     );
 
     final base = ThemeData(
       useMaterial3: true,
+      brightness: Brightness.dark,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: backgroundColor,
-      fontFamily: 'Segoe UI',
+      scaffoldBackgroundColor: AppColors.background,
+      canvasColor: AppColors.background,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
     );
 
     return base.copyWith(
-      appBarTheme: AppBarTheme(
-        backgroundColor: backgroundColor,
-        foregroundColor: titleColor,
+      textTheme: base.textTheme
+          .copyWith(
+            headlineSmall: AppTypography.titleLarge,
+            titleLarge: AppTypography.title,
+            titleMedium: AppTypography.headline,
+            bodyLarge: AppTypography.body,
+            bodyMedium: AppTypography.callout,
+            bodySmall: AppTypography.caption,
+            labelLarge: AppTypography.bodyStrong,
+          )
+          .apply(
+            bodyColor: AppColors.textPrimary,
+            displayColor: AppColors.textPrimary,
+          ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
-        centerTitle: true,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: titleColor,
+        centerTitle: false,
+        systemOverlayStyle: systemOverlay,
+        titleTextStyle: AppTypography.headline,
+      ),
+      iconTheme: const IconThemeData(color: AppColors.textSecondary, size: 22),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.border,
+        thickness: 1,
+        space: 1,
+      ),
+      dividerColor: AppColors.border,
+      inputDecorationTheme: inputDecorationTheme,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColors.accent,
+        selectionColor: AppColors.tint(AppColors.accent, 0.3),
+        selectionHandleColor: AppColors.accent,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.accent,
+        linearTrackColor: AppColors.surfaceElevated,
+        circularTrackColor: Colors.transparent,
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.textPrimary,
+          textStyle: AppTypography.bodyStrong,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),
       ),
-      textTheme: base.textTheme.copyWith(
-        headlineSmall: const TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w700,
-          color: titleColor,
-        ),
-        titleLarge: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: titleColor,
-        ),
-        titleMedium: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: titleColor,
-        ),
-        bodyLarge: const TextStyle(
-          fontSize: 16,
-          color: titleColor,
-        ),
-        bodyMedium: const TextStyle(
-          fontSize: 14,
-          color: subtitleColor,
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: cardColor,
-        hintStyle: const TextStyle(color: subtitleColor),
-        labelStyle: const TextStyle(
-          color: subtitleColor,
-          fontWeight: FontWeight.w500,
-        ),
-        helperStyle: const TextStyle(
-          color: subtitleColor,
-          fontSize: 12,
-        ),
-        errorStyle: const TextStyle(
-          color: lossColor,
-          fontWeight: FontWeight.w600,
-        ),
-        alignLabelWithHint: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 18,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(
-            color: primaryColor,
-            width: 1.4,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: lossColor),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(
-            color: lossColor,
-            width: 1.4,
-          ),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          elevation: 0,
-          backgroundColor: primaryColor,
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(55),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(55),
-          side: const BorderSide(color: borderColor),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          foregroundColor: titleColor,
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: cardColor,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: borderColor),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: titleColor,
-        contentTextStyle: const TextStyle(color: Colors.white),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: cardColor,
+      dialogTheme: const DialogThemeData(
+        backgroundColor: AppColors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
-        height: 78,
-        elevation: 0,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected ? primaryColor : subtitleColor,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? primaryColor : subtitleColor,
-            size: 24,
-          );
-        }),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.xlAll,
+          side: BorderSide(color: AppColors.border),
+        ),
+        titleTextStyle: AppTypography.headline,
+        contentTextStyle: AppTypography.callout,
       ),
-      dividerColor: borderColor,
-      extensions: const [
-        DriveProfitPalette(),
-      ],
-    );
-  }
-
-  static BoxDecoration cardDecoration(BuildContext context) {
-    return BoxDecoration(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: borderColor),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x140F2418),
-          blurRadius: 18,
-          offset: Offset(0, 10),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: AppColors.surfaceElevated,
+        headerForegroundColor: AppColors.textPrimary,
+        dividerColor: AppColors.border,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
+        todayBorder: const BorderSide(color: AppColors.accent),
+        todayForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.onAccent
+              : AppColors.accent,
         ),
-      ],
-    );
-  }
-
-  static BoxDecoration tintedCardDecoration(
-    BuildContext context, {
-    Color? tint,
-  }) {
-    return BoxDecoration(
-      color: tint ?? cardTintColor,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: borderColor),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x120F2418),
-          blurRadius: 16,
-          offset: Offset(0, 8),
+        dayForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.onAccent
+              : states.contains(WidgetState.disabled)
+              ? AppColors.textTertiary
+              : AppColors.textPrimary,
         ),
-      ],
+        dayBackgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.accent
+              : Colors.transparent,
+        ),
+        yearForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.onAccent
+              : AppColors.textPrimary,
+        ),
+        yearBackgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.accent
+              : Colors.transparent,
+        ),
+        confirmButtonStyle: TextButton.styleFrom(
+          foregroundColor: AppColors.accent,
+        ),
+        cancelButtonStyle: TextButton.styleFrom(
+          foregroundColor: AppColors.textSecondary,
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Color(0xB3000000),
+        showDragHandle: false,
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        contentTextStyle: AppTypography.body,
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.lgAll,
+          side: BorderSide(color: AppColors.border),
+        ),
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStateProperty.all(AppColors.border),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: AppColors.background,
+          ),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
     );
   }
-}
 
-class DriveProfitPalette extends ThemeExtension<DriveProfitPalette> {
-  const DriveProfitPalette({
-    this.profit = DriveProfitTheme.profitColor,
-    this.loss = DriveProfitTheme.lossColor,
-    this.cardTint = DriveProfitTheme.cardTintColor,
-    this.title = DriveProfitTheme.titleColor,
-    this.subtitle = DriveProfitTheme.subtitleColor,
-    this.border = DriveProfitTheme.borderColor,
-  });
+  static final InputDecorationTheme inputDecorationTheme = InputDecorationTheme(
+    filled: true,
+    fillColor: AppColors.surface,
+    hintStyle: AppTypography.body.copyWith(color: AppColors.textTertiary),
+    prefixStyle: AppTypography.body.copyWith(color: AppColors.textSecondary),
+    helperStyle: AppTypography.caption,
+    helperMaxLines: 3,
+    errorStyle: AppTypography.caption.copyWith(color: AppColors.error),
+    errorMaxLines: 3,
+    prefixIconColor: WidgetStateColor.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? AppColors.textPrimary
+          : AppColors.textTertiary,
+    ),
+    suffixIconColor: AppColors.textTertiary,
+    isDense: false,
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 14,
+    ),
+    border: _outline(AppColors.border),
+    enabledBorder: _outline(AppColors.border),
+    disabledBorder: _outline(AppColors.backgroundSecondary),
+    focusedBorder: _outline(AppColors.accent, width: 1.5),
+    errorBorder: _outline(AppColors.error),
+    focusedErrorBorder: _outline(AppColors.error, width: 1.5),
+  );
 
-  final Color profit;
-  final Color loss;
-  final Color cardTint;
-  final Color title;
-  final Color subtitle;
-  final Color border;
-
-  @override
-  DriveProfitPalette copyWith({
-    Color? profit,
-    Color? loss,
-    Color? cardTint,
-    Color? title,
-    Color? subtitle,
-    Color? border,
-  }) {
-    return DriveProfitPalette(
-      profit: profit ?? this.profit,
-      loss: loss ?? this.loss,
-      cardTint: cardTint ?? this.cardTint,
-      title: title ?? this.title,
-      subtitle: subtitle ?? this.subtitle,
-      border: border ?? this.border,
+  static OutlineInputBorder _outline(Color color, {double width = 1}) {
+    return OutlineInputBorder(
+      borderRadius: AppRadius.mdAll,
+      borderSide: BorderSide(color: color, width: width),
     );
   }
-
-  @override
-  ThemeExtension<DriveProfitPalette> lerp(
-    covariant ThemeExtension<DriveProfitPalette>? other,
-    double t,
-  ) {
-    if (other is! DriveProfitPalette) {
-      return this;
-    }
-
-    return DriveProfitPalette(
-      profit: Color.lerp(profit, other.profit, t) ?? profit,
-      loss: Color.lerp(loss, other.loss, t) ?? loss,
-      cardTint: Color.lerp(cardTint, other.cardTint, t) ?? cardTint,
-      title: Color.lerp(title, other.title, t) ?? title,
-      subtitle: Color.lerp(subtitle, other.subtitle, t) ?? subtitle,
-      border: Color.lerp(border, other.border, t) ?? border,
-    );
-  }
-}
-
-extension DriveProfitThemeContext on BuildContext {
-  DriveProfitPalette get driveProfitPalette =>
-      Theme.of(this).extension<DriveProfitPalette>()!;
 }

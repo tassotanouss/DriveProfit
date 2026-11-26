@@ -7,12 +7,9 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
-import '../../../core/widgets/language_selector_field.dart';
+import '../../../core/widgets/widgets.dart';
 import '../services/auth_service.dart';
+import '../widgets/auth_layout.dart';
 import 'login_page.dart';
 
 class _DateTextInputFormatter extends TextInputFormatter {
@@ -57,8 +54,6 @@ class _SignupPageState extends State<SignupPage> {
   final confirmarSenhaController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  bool ocultarSenha = true;
-  bool ocultarConfirmarSenha = true;
   bool tentouEnviar = false;
   bool cadastrando = false;
   String? generoSelecionado;
@@ -339,254 +334,183 @@ class _SignupPageState extends State<SignupPage> {
     final l = AppLocalizations.of(context);
     final tr = l.text;
     final languageCode = Localizations.localeOf(context).languageCode;
+    final autovalidate = tentouEnviar
+        ? AutovalidateMode.onUserInteraction
+        : AutovalidateMode.disabled;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Criar conta')), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Form(
+    return AuthLayout(
+      title: tr('Criar conta'),
+      subtitle: tr(
+        'Preencha seus dados de acesso e deixe o cadastro pronto para uso no app.',
+      ),
+      footer: AuthSwitchPrompt(
+        question: tr('Já tem conta?'),
+        actionLabel: tr('Entrar agora'),
+        onPressed: () {
+          final navigator = Navigator.of(context);
+          if (navigator.canPop()) {
+            navigator.pop();
+          } else {
+            navigator.pushReplacement(
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+            );
+          }
+        },
+      ),
+      children: [
+        if (feedbackType != null &&
+            feedbackTitle != null &&
+            feedbackMessage != null)
+          FormFeedbackBanner(
+            title: feedbackTitle!,
+            message: feedbackMessage!,
+            type: feedbackType!,
+          ),
+        Form(
           key: _formKey,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (feedbackType != null &&
-                  feedbackTitle != null &&
-                  feedbackMessage != null)
-                FormFeedbackBanner(
-                  title: feedbackTitle!,
-                  message: feedbackMessage!,
-                  type: feedbackType!,
-                ),
-              FormSectionCard(
-                title: tr('Bem-vindo ao DriveProfit'),
-                subtitle: tr('Você pode trocar o idioma antes de entrar.'),
-                icon: Icons.language_outlined,
-                child: const LanguageSelectorField(),
+              AppTextField(
+                label: tr('Nome completo'),
+                controller: nomeController,
+                hint: tr('Como você gostaria de ser identificado no app'),
+                textCapitalization: TextCapitalization.words,
+                autofillHints: const [AutofillHints.name],
+                autovalidateMode: autovalidate,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return tr('Informe seu nome completo.');
+                  }
+                  if (value.trim().split(' ').length < 2) {
+                    return tr(
+                      'Digite nome e sobrenome para facilitar a identificação.',
+                    );
+                  }
+                  return null;
+                },
               ),
-              FormSectionCard(
-                title: tr('Bem-vindo ao DriveProfit'),
-                subtitle: tr(
-                  'Preencha seus dados de acesso e deixe o cadastro pronto para uso no app.',
-                ),
-                icon: Icons.person_add_alt_1_outlined,
-                child: Column(
-                  children: [
-                    AppTextField(
-                      label: tr('Nome completo'),
-                      controller: nomeController,
-                      hint: tr('Como você gostaria de ser identificado no app'),
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return tr('Informe seu nome completo.');
-                        }
-                        if (value.trim().split(' ').length < 2) {
-                          return tr(
-                            'Digite nome e sobrenome para facilitar a identificação.',
-                          );
-                        }
-                        return null;
-                      },
-                    ),
-                    AppTextField(
-                      label: tr('E-mail de acesso'),
-                      controller: emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      hint: tr('nome@exemplo.com'),
-                      helperText: tr(
-                        'Esse e-mail será usado para entrar na conta.',
-                      ),
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) =>
-                          FormValidators.validateEmail(value, translate: tr),
-                    ),
-                    AppTextField(
-                      label: tr('Celular com DDD'),
-                      controller: celularController,
-                      keyboardType: TextInputType.phone,
-                      hint: tr('(11) 99999-9999'),
-                      helperText: tr(
-                        'Use um número que você acompanhe com frequência.',
-                      ),
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) {
-                        final numeros =
-                            value?.replaceAll(RegExp(r'\D'), '') ?? '';
-                        if (numeros.isEmpty) {
-                          return tr('Informe seu celular com DDD.');
-                        }
-                        if (numeros.length < 10) {
-                          return tr('Digite um número válido com DDD.');
-                        }
-                        return null;
-                      },
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: DropdownButtonFormField<String>(
-                        initialValue: generoSelecionado,
-                        autovalidateMode: tentouEnviar
-                            ? AutovalidateMode.onUserInteraction
-                            : AutovalidateMode.disabled,
-                        decoration: InputDecoration(
-                          labelText: tr('Como você se identifica'),
-                          helperText: tr(
-                            'Campo usado apenas para personalização do perfil.',
-                          ),
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: 'Feminino',
-                            child: Text(tr('Feminino')),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Masculino',
-                            child: Text(tr('Masculino')),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Prefiro não informar',
-                            child: Text(tr('Prefiro não informar')),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          setState(() {
-                            generoSelecionado = value;
-                          });
-                        },
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return tr('Selecione uma opção para continuar.');
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    AppTextField(
-                      label: tr('Data de nascimento'),
-                      controller: nascimentoController,
-                      hint: _birthDateHint(l, languageCode),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        _DateTextInputFormatter(),
-                      ],
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) => validarDataNascimento(value, l),
-                    ),
-                  ],
-                ),
+              AppTextField(
+                label: tr('E-mail de acesso'),
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                hint: tr('nome@exemplo.com'),
+                helperText: tr('Esse e-mail será usado para entrar na conta.'),
+                autofillHints: const [AutofillHints.email],
+                autovalidateMode: autovalidate,
+                validator: (value) =>
+                    FormValidators.validateEmail(value, translate: tr),
               ),
-              FormSectionCard(
+              AppTextField(
+                label: tr('Celular com DDD'),
+                controller: celularController,
+                keyboardType: TextInputType.phone,
+                hint: tr('(11) 99999-9999'),
+                autofillHints: const [AutofillHints.telephoneNumber],
+                autovalidateMode: autovalidate,
+                validator: (value) {
+                  final numeros = value?.replaceAll(RegExp(r'\D'), '') ?? '';
+                  if (numeros.isEmpty) {
+                    return tr('Informe seu celular com DDD.');
+                  }
+                  if (numeros.length < 10) {
+                    return tr('Digite um número válido com DDD.');
+                  }
+                  return null;
+                },
+              ),
+              AppTextField(
+                label: tr('Data de nascimento'),
+                controller: nascimentoController,
+                hint: _birthDateHint(l, languageCode),
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.birthday],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  _DateTextInputFormatter(),
+                ],
+                autovalidateMode: autovalidate,
+                validator: (value) => validarDataNascimento(value, l),
+              ),
+              AppSelectField<String>(
+                label: tr('Como você se identifica'),
+                value: generoSelecionado,
+                hint: tr('Selecione uma opção para continuar.'),
+                helperText: tr(
+                  'Campo usado apenas para personalização do perfil.',
+                ),
+                autovalidateMode: autovalidate,
+                options: [
+                  AppSelectOption(value: 'Feminino', label: tr('Feminino')),
+                  AppSelectOption(value: 'Masculino', label: tr('Masculino')),
+                  AppSelectOption(
+                    value: 'Prefiro não informar',
+                    label: tr('Prefiro não informar'),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    generoSelecionado = value;
+                  });
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return tr('Selecione uma opção para continuar.');
+                  }
+                  return null;
+                },
+              ),
+              SectionHeader(
                 title: tr('Segurança da conta'),
                 subtitle: tr(
                   'Use uma senha forte para proteger seus dados e evitar acessos indevidos.',
                 ),
-                icon: Icons.lock_outline,
-                child: Column(
-                  children: [
-                    AppTextField(
-                      label: tr('Senha'),
-                      controller: senhaController,
-                      obscureText: ocultarSenha,
-                      hint: tr('Crie uma senha forte'),
-                      helperText: tr(
-                        'Mínimo de 8 caracteres com letras, número e símbolo.',
-                      ),
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) =>
-                          FormValidators.validateStrongPassword(
-                            value,
-                            translate: tr,
-                          ),
-                      suffixIcon: IconButton(
-                        onPressed: () {
-                          setState(() {
-                            ocultarSenha = !ocultarSenha;
-                          });
-                        },
-                        icon: Icon(
-                          ocultarSenha
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
-                      ),
-                    ),
-                    AppTextField(
-                      label: tr('Confirmação da senha'),
-                      controller: confirmarSenhaController,
-                      obscureText: ocultarConfirmarSenha,
-                      hint: tr('Repita a senha criada acima'),
-                      autovalidateMode: tentouEnviar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      isFormField: true,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return tr(
-                            'Confirme sua senha para finalizar o cadastro.',
-                          );
-                        }
-                        if (value != senhaController.text) {
-                          return tr('A confirmação precisa ser igual à senha.');
-                        }
-                        return null;
-                      },
-                      suffixIcon: IconButton(
-                        onPressed: () {
-                          setState(() {
-                            ocultarConfirmarSenha = !ocultarConfirmarSenha;
-                          });
-                        },
-                        icon: Icon(
-                          ocultarConfirmarSenha
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    AppButton(
-                      label: cadastrando
-                          ? tr('Criando conta...')
-                          : tr('Criar conta e entrar'),
-                      onPressed: cadastrando ? null : cadastrar,
-                    ),
-                  ],
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.md,
+                  bottom: AppSpacing.md,
                 ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(tr('Já tem conta?')),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const LoginPage()),
-                      );
-                    },
-                    child: Text(tr('Entrar agora')),
-                  ),
-                ],
+              AppTextField(
+                label: tr('Senha'),
+                controller: senhaController,
+                obscureText: true,
+                hint: tr('Crie uma senha forte'),
+                helperText: tr(
+                  'Mínimo de 8 caracteres com letras, número e símbolo.',
+                ),
+                autofillHints: const [AutofillHints.newPassword],
+                autovalidateMode: autovalidate,
+                validator: (value) =>
+                    FormValidators.validateStrongPassword(value, translate: tr),
+              ),
+              AppTextField(
+                label: tr('Confirmação da senha'),
+                controller: confirmarSenhaController,
+                obscureText: true,
+                hint: tr('Repita a senha criada acima'),
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.newPassword],
+                autovalidateMode: autovalidate,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return tr('Confirme sua senha para finalizar o cadastro.');
+                  }
+                  if (value != senhaController.text) {
+                    return tr('A confirmação precisa ser igual à senha.');
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppButton(
+                label: tr('Criar conta e entrar'),
+                loading: cadastrando,
+                onPressed: cadastrar,
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

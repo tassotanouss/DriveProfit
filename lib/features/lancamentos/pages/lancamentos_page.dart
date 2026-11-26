@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/theme/drive_profit_theme.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
+import '../../../core/utils/tab_reloadable.dart';
 import '../../../core/utils/custos_fixos_helper.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../../models/lancamento_model.dart';
 
 class LancamentosPage extends StatefulWidget {
@@ -20,7 +19,8 @@ class LancamentosPage extends StatefulWidget {
   State<LancamentosPage> createState() => _LancamentosPageState();
 }
 
-class _LancamentosPageState extends State<LancamentosPage> {
+class _LancamentosPageState extends State<LancamentosPage>
+    implements TabReloadable {
   final faturamentoController = TextEditingController();
   final kmInicialController = TextEditingController();
   final kmFinalController = TextEditingController();
@@ -42,6 +42,12 @@ class _LancamentosPageState extends State<LancamentosPage> {
   LancamentoModel? lancamentoEmEdicao;
 
   List<LancamentoModel> historico = [];
+  bool carregando = true;
+  bool salvando = false;
+  String buscaHistorico = '';
+  int limiteHistorico = 10;
+  final buscaController = TextEditingController();
+  final scrollController = ScrollController();
 
   DateTime dataInicioUso = DateTime.now();
 
@@ -50,6 +56,30 @@ class _LancamentosPageState extends State<LancamentosPage> {
     super.initState();
     carregarCustoDiario();
     carregarHistorico();
+  }
+
+  /// Custos fixos podem mudar no Perfil: recalcula a base ao voltar à aba.
+  @override
+  Future<void> reloadOnTabFocus() => carregarCustoDiario();
+
+  void limparFeedback() {
+    if (feedbackType == null) return;
+    setState(() {
+      feedbackType = null;
+      feedbackTitle = null;
+      feedbackMessage = null;
+    });
+  }
+
+  Future<void> salvar() async {
+    if (salvando) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => salvando = true);
+    try {
+      await calcular();
+    } finally {
+      if (mounted) setState(() => salvando = false);
+    }
   }
 
   void mostrarFeedback({
@@ -101,6 +131,8 @@ class _LancamentosPageState extends State<LancamentosPage> {
 
     final agora = DateTime.now();
 
+    if (!mounted) return;
+
     setState(() {
       custoDiario = CustosFixosHelper.obterCustoDiario(agora, totalMensal);
     });
@@ -120,7 +152,10 @@ class _LancamentosPageState extends State<LancamentosPage> {
 
     lista.sort((a, b) => b.data.compareTo(a.data));
 
+    if (!mounted) return;
+
     setState(() {
+      carregando = false;
       historico = lista;
       existeLancamentoHoje = lista.any((item) => item.data == hojeFormatado);
     });
@@ -343,7 +378,6 @@ class _LancamentosPageState extends State<LancamentosPage> {
         ? 0.0
         : faturamento - (custoFixoAplicado + combustivel + extras);
     final dataReferencia = lancamentoEmEdicao?.data ?? hojeFormatado;
-    final jaExistia = lista.any((item) => item.data == dataReferencia);
 
     setState(() {
       kmRodado = km;
@@ -362,11 +396,6 @@ class _LancamentosPageState extends State<LancamentosPage> {
 
     if (!mounted) return;
 
-    final titulo = salvandoParcial
-        ? tr('KM inicial salvo')
-        : jaExistia
-        ? tr('Lançamento atualizado')
-        : tr('Lançamento salvo');
     final mensagemFeedback = salvandoParcial
         ? tr(
             'O KM inicial de {date} foi registrado. Você pode voltar depois para completar o restante do dia.',
@@ -382,28 +411,8 @@ class _LancamentosPageState extends State<LancamentosPage> {
             params: {'value': formatarMoeda(custoFixoAplicadoHoje)},
           );
 
-    mostrarFeedback(
-      type: FormFeedbackType.success,
-      title: titulo,
-      message: mensagemFeedback,
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          editandoOutroDia
-              ? tr(
-                  'Lançamento de {date} atualizado com sucesso.',
-                  params: {'date': formatarData(dataReferencia)},
-                )
-              : salvandoParcial
-              ? tr('KM inicial salvo com sucesso.')
-              : jaExistia
-              ? tr('Lançamento atualizado com sucesso.')
-              : tr('Lançamento salvo com sucesso.'),
-        ),
-      ),
-    );
+    limparFeedback();
+    AppToast.show(context, message: mensagemFeedback);
 
     if (editandoOutroDia) {
       limparFormulario();
@@ -413,32 +422,19 @@ class _LancamentosPageState extends State<LancamentosPage> {
   Future<void> confirmarExclusao(LancamentoModel item) async {
     final tr = AppLocalizations.of(context).text;
 
-    final confirmar = await showDialog<bool>(
+    final confirmar = await showAppConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(tr('Excluir lançamento')),
-          content: Text(
-            tr(
-              'Deseja excluir o lançamento de {date}? Essa ação não poderá ser desfeita.',
-              params: {'date': formatarData(item.data)},
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(tr('Cancelar')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(tr('Excluir')),
-            ),
-          ],
-        );
-      },
+      title: tr('Excluir lançamento'),
+      message: tr(
+        'Deseja excluir o lançamento de {date}? Essa ação não poderá ser desfeita.',
+        params: {'date': formatarData(item.data)},
+      ),
+      confirmLabel: tr('Excluir'),
+      cancelLabel: tr('Cancelar'),
+      destructive: true,
     );
 
-    if (confirmar != true) {
+    if (!confirmar || !mounted) {
       return;
     }
 
@@ -465,23 +461,12 @@ class _LancamentosPageState extends State<LancamentosPage> {
 
     if (!mounted) return;
 
-    mostrarFeedback(
-      type: FormFeedbackType.success,
-      title: tr('Lançamento excluído'),
+    limparFeedback();
+    AppToast.show(
+      context,
       message: tr(
         'O lançamento de {date} foi removido do histórico.',
         params: {'date': formatarData(item.data)},
-      ),
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          tr(
-            'Lançamento de {date} excluído com sucesso.',
-            params: {'date': formatarData(item.data)},
-          ),
-        ),
       ),
     );
   }
@@ -618,203 +603,247 @@ class _LancamentosPageState extends State<LancamentosPage> {
     required String hint,
     required TextEditingController controller,
     required String? Function(String?) validator,
-    required IconData icon,
     TextInputType keyboardType = const TextInputType.numberWithOptions(
       decimal: true,
     ),
     String? prefixText,
     String? helperText,
+    double bottomSpacing = AppSpacing.md,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: keyboardType,
-        validator: validator,
-        autovalidateMode: tentouSalvar
-            ? AutovalidateMode.onUserInteraction
-            : AutovalidateMode.disabled,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          helperText: helperText,
-          prefixIcon: Icon(icon),
-          prefixText: prefixText,
-        ),
-      ),
+    return AppTextField(
+      label: label,
+      hint: hint,
+      controller: controller,
+      keyboardType: keyboardType,
+      validator: validator,
+      prefixText: prefixText,
+      helperText: helperText,
+      bottomSpacing: bottomSpacing,
+      autovalidateMode: tentouSalvar
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
     );
   }
 
-  Widget cardResumo({
-    required String titulo,
-    required String valor,
-    required IconData icone,
-    Color? corValor,
-  }) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
-      child: Row(
-        children: [
-          Icon(icone, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  void iniciarEdicao(LancamentoModel item) {
+    final tr = AppLocalizations.of(context).text;
+    final temDetalheKm = item.kmInicial != null && item.kmFinal != null;
+
+    preencherFormulario(item);
+    mostrarFeedback(
+      type: FormFeedbackType.info,
+      title: tr('Modo de edição'),
+      message: temDetalheKm
+          ? tr(
+              'Você está editando o lançamento de {date}. Salve novamente para aplicar as alterações.',
+              params: {'date': formatarData(item.data)},
+            )
+          : tr(
+              'Você está editando o lançamento de {date}. Revise os campos de KM antes de salvar, porque registros antigos não guardavam o odômetro inicial e final.',
+              params: {'date': formatarData(item.data)},
+            ),
+    );
+
+    if (scrollController.hasClients) {
+      scrollController.animateTo(
+        0,
+        duration: AppMotion.of(context, AppMotion.slow),
+        curve: AppMotion.curve,
+      );
+    }
+  }
+
+  Future<void> abrirDetalhes(LancamentoModel item) async {
+    final tr = AppLocalizations.of(context).text;
+    final positivo = item.lucro >= 0;
+    final temDetalheKm = item.kmInicial != null && item.kmFinal != null;
+
+    final acao = await showAppBottomSheet<String>(
+      context: context,
+      title: formatarData(item.data),
+      builder: (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (item.parcial)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  tr('Registro parcial salvo com o KM inicial.'),
+                  style: AppTypography.callout.copyWith(
+                    color: AppColors.warning,
+                  ),
+                ),
+              ),
+            AppListGroup(
               children: [
-                Text(titulo, style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 4),
-                Text(
-                  valor,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: corValor,
+                AppListItem(
+                  title: tr('Faturamento'),
+                  value: formatarMoeda(item.faturamento),
+                ),
+                AppListItem(
+                  title: tr('KM rodados'),
+                  subtitle: temDetalheKm
+                      ? tr(
+                          'Odômetro: {start} até {end}',
+                          params: {
+                            'start': item.kmInicial!.toStringAsFixed(1),
+                            'end': item.kmFinal!.toStringAsFixed(1),
+                          },
+                        )
+                      : null,
+                  value: '${item.km.toStringAsFixed(1)} km',
+                ),
+                AppListItem(
+                  title: tr('Corridas'),
+                  value: item.corridas.toString(),
+                ),
+                AppListItem(
+                  title: tr('Tempo trabalhado'),
+                  value: item.horas.isEmpty ? '--:--' : item.horas,
+                ),
+                AppListItem(
+                  title: tr('Combustível gasto no dia'),
+                  value: formatarMoeda(item.combustivel),
+                ),
+                AppListItem(
+                  title: tr('Despesas extras do dia'),
+                  value: formatarMoeda(item.extras),
+                ),
+                AppListItem(
+                  title: tr('Custo fixo aplicado'),
+                  value: formatarMoeda(item.custoFixoAplicado),
+                ),
+                AppListItem(
+                  title: positivo ? tr('Lucro do dia') : tr('Prejuízo do dia'),
+                  value: formatarMoeda(item.lucro),
+                  valueColor: positivo ? AppColors.profit : AppColors.loss,
+                  emphasized: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: tr('Excluir'),
+                    icon: AppIcons.delete,
+                    variant: AppButtonVariant.destructive,
+                    onPressed: () => Navigator.of(sheetContext).pop('excluir'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppButton(
+                    label: tr('Editar'),
+                    icon: AppIcons.edit,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => Navigator.of(sheetContext).pop('editar'),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+          ],
+        );
+      },
+    );
+
+    if (!mounted) return;
+    if (acao == 'editar') iniciarEdicao(item);
+    if (acao == 'excluir') await confirmarExclusao(item);
+  }
+
+  Widget itemHistorico(LancamentoModel item) {
+    final tr = AppLocalizations.of(context).text;
+    final positivo = item.lucro >= 0;
+    final resumo = [
+      formatarMoeda(item.faturamento),
+      '${item.corridas} ${tr('Corridas').toLowerCase()}',
+      '${item.km.toStringAsFixed(0)} km',
+    ].join('  ·  ');
+
+    return AppListItem(
+      title: formatarData(item.data),
+      subtitle: item.parcial
+          ? tr('Registro parcial salvo com o KM inicial.')
+          : resumo,
+      trailing: Text(
+        formatarMoeda(item.lucro),
+        style: AppTypography.bodyStrong.copyWith(
+          color: item.parcial
+              ? AppColors.textTertiary
+              : positivo
+              ? AppColors.profit
+              : AppColors.loss,
+        ),
       ),
+      onTap: () => abrirDetalhes(item),
     );
   }
 
-  Widget cardHistorico(LancamentoModel item) {
-    final tr = AppLocalizations.of(context).text;
-    final bool positivo = item.lucro >= 0;
-    final bool temDetalheKm = item.kmInicial != null && item.kmFinal != null;
+  List<LancamentoModel> get historicoFiltrado {
+    final termo = buscaHistorico.trim().toLowerCase();
+    if (termo.isEmpty) return historico;
+    return historico
+        .where((item) => formatarData(item.data).toLowerCase().contains(termo))
+        .toList();
+  }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: DriveProfitTheme.cardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            formatarData(item.data),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          if (item.parcial)
-            Text(
-              tr('Registro parcial salvo com o KM inicial.'),
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          if (item.parcial) const SizedBox(height: 8),
-          Text(
-            tr(
-              'Faturamento: {value}',
-              params: {'value': formatarMoeda(item.faturamento)},
-            ),
-          ),
-          Text(
-            tr(
-              'KM rodado: {value} km',
-              params: {'value': item.km.toStringAsFixed(1)},
-            ),
-          ),
-          if (temDetalheKm)
-            Text(
-              tr(
-                'Odômetro: {start} até {end}',
-                params: {
-                  'start': item.kmInicial!.toStringAsFixed(1),
-                  'end': item.kmFinal!.toStringAsFixed(1),
-                },
-              ),
-            ),
-          Text(
-            tr(
-              'Corridas: {value}',
-              params: {'value': item.corridas.toString()},
-            ),
-          ),
-          Text(
-            tr(
-              'Horas trabalhadas: {value}',
-              params: {'value': item.horas.isEmpty ? '--:--' : item.horas},
-            ),
-          ),
-          Text(
-            tr(
-              'Combustível: {value}',
-              params: {'value': formatarMoeda(item.combustivel)},
-            ),
-          ),
-          Text(
-            tr(
-              'Extras: {value}',
-              params: {'value': formatarMoeda(item.extras)},
-            ),
-          ),
-          Text(
-            tr(
-              'Custo fixo aplicado: {value}',
-              params: {'value': formatarMoeda(item.custoFixoAplicado)},
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            positivo
-                ? tr(
-                    'Lucro: {value}',
-                    params: {'value': formatarMoeda(item.lucro)},
-                  )
-                : tr(
-                    'Prejuízo: {value}',
-                    params: {'value': formatarMoeda(item.lucro)},
-                  ),
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: positivo
-                  ? context.driveProfitPalette.profit
-                  : context.driveProfitPalette.loss,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () {
-                  preencherFormulario(item);
-                  final mensagem = temDetalheKm
-                      ? tr(
-                          'Você está editando o lançamento de {date}. Salve novamente para aplicar as alterações.',
-                          params: {'date': formatarData(item.data)},
-                        )
-                      : tr(
-                          'Você está editando o lançamento de {date}. Revise os campos de KM antes de salvar, porque registros antigos não guardavam o odômetro inicial e final.',
-                          params: {'date': formatarData(item.data)},
-                        );
+  List<Widget> secaoHistorico(Translate tr) {
+    final filtrados = historicoFiltrado;
+    final visiveis = filtrados.take(limiteHistorico).toList();
 
-                  mostrarFeedback(
-                    type: FormFeedbackType.info,
-                    title: tr('Modo de edição'),
-                    message: mensagem,
-                  );
-                },
-                icon: const Icon(Icons.edit_outlined),
-                label: Text(tr('Editar')),
+    return [
+      SectionHeader(
+        title: tr('Histórico de lançamentos'),
+        subtitle: historico.isEmpty
+            ? null
+            : tr(
+                'Consulte os dias anteriores, edite registros antigos e exclua o que não fizer mais sentido.',
               ),
-              OutlinedButton.icon(
-                onPressed: () => confirmarExclusao(item),
-                icon: const Icon(Icons.delete_outline),
-                label: Text(tr('Excluir')),
-              ),
-            ],
-          ),
-        ],
       ),
-    );
+      if (historico.length > 5) ...[
+        AppSearchBar(
+          controller: buscaController,
+          hint: tr('Buscar por data'),
+          onChanged: (value) => setState(() {
+            buscaHistorico = value;
+            limiteHistorico = 10;
+          }),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+      ],
+      if (historico.isEmpty)
+        AppCard(
+          variant: AppCardVariant.outlined,
+          child: EmptyState(
+            compact: true,
+            icon: AppIcons.history,
+            title: tr('Nenhum lançamento salvo ainda.'),
+          ),
+        )
+      else if (filtrados.isEmpty)
+        AppCard(
+          variant: AppCardVariant.outlined,
+          child: EmptyState(
+            compact: true,
+            icon: AppIcons.search,
+            title: tr('Nenhum resultado para essa busca.'),
+          ),
+        )
+      else
+        AppListGroup(children: visiveis.map(itemHistorico).toList()),
+      if (filtrados.length > visiveis.length) ...[
+        const SizedBox(height: AppSpacing.sm),
+        AppButton(
+          label: tr('Mostrar mais'),
+          variant: AppButtonVariant.ghost,
+          onPressed: () => setState(() => limiteHistorico += 10),
+        ),
+      ],
+    ];
   }
 
   @override
@@ -826,6 +855,8 @@ class _LancamentosPageState extends State<LancamentosPage> {
     horasController.dispose();
     combustivelController.dispose();
     extrasController.dispose();
+    buscaController.dispose();
+    scrollController.dispose();
     super.dispose();
   }
 
@@ -834,9 +865,6 @@ class _LancamentosPageState extends State<LancamentosPage> {
     final tr = AppLocalizations.of(context).text;
     final bool lucroPositivo = lucro >= 0;
     final currency = CurrencyScope.of(context);
-    final faturamentoHint = currency.inputExample(400);
-    final combustivelHint = currency.inputExample(120.5);
-    final extrasHint = currency.inputExample(15);
     final acaoPrincipal = editandoLancamento
         ? tr(
             'Salvar alterações de {date}',
@@ -845,9 +873,6 @@ class _LancamentosPageState extends State<LancamentosPage> {
         : existeLancamentoHoje
         ? tr('Atualizar lançamento de hoje')
         : tr('Salvar lançamento de hoje');
-    final tituloSecaoFormulario = editandoLancamento
-        ? tr('Editar lançamento')
-        : tr('Resultado do dia');
     final subtituloFormulario = editandoOutroDia
         ? tr(
             'Ajuste um lançamento antigo sem perder a data original do registro.',
@@ -855,206 +880,184 @@ class _LancamentosPageState extends State<LancamentosPage> {
         : tr(
             'Preencha os dados do turno para salvar o desempenho do dia com mais contexto.',
           );
+    final autovalidate = tentouSalvar
+        ? AutovalidateMode.onUserInteraction
+        : AutovalidateMode.disabled;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Lançamentos')), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Form(
+    return ScreenContainer(
+      title: editandoLancamento ? tr('Editar lançamento') : tr('Lançamentos'),
+      subtitle: editandoLancamento
+          ? tr(
+              'Editando: {date}',
+              params: {'date': formatarData(lancamentoEmEdicao!.data)},
+            )
+          : null,
+      trailing: editandoLancamento
+          ? AppButton(
+              label: tr('Cancelar edição'),
+              variant: AppButtonVariant.secondary,
+              size: AppButtonSize.compact,
+              expand: false,
+              onPressed: () {
+                limparFormulario(limparResumo: true);
+                limparFeedback();
+              },
+            )
+          : null,
+      scrollController: scrollController,
+      onRefresh: carregarHistorico,
+      children: [
+        if (feedbackType != null &&
+            feedbackTitle != null &&
+            feedbackMessage != null)
+          FormFeedbackBanner(
+            title: feedbackTitle!,
+            message: feedbackMessage!,
+            type: feedbackType!,
+          ),
+        Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (feedbackType != null &&
-                  feedbackTitle != null &&
-                  feedbackMessage != null)
-                FormFeedbackBanner(
-                  title: feedbackTitle!,
-                  message: feedbackMessage!,
-                  type: feedbackType!,
+              Text(subtituloFormulario, style: AppTypography.callout),
+              const SizedBox(height: AppSpacing.lg),
+              campoTexto(
+                label: tr('Faturamento bruto do dia'),
+                hint: currency.inputExample(400),
+                controller: faturamentoController,
+                prefixText: currency.inputPrefix,
+                helperText: tr(
+                  'Valor total recebido antes de descontar custos.',
                 ),
-              FormSectionCard(
-                title: tituloSecaoFormulario,
-                subtitle: subtituloFormulario,
-                icon: editandoLancamento
-                    ? Icons.edit_calendar_outlined
-                    : Icons.today_outlined,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (editandoLancamento)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                tr(
-                                  'Editando: {date}',
-                                  params: {
-                                    'date': formatarData(
-                                      lancamentoEmEdicao!.data,
-                                    ),
-                                  },
-                                ),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  limparFormulario(limparResumo: true),
-                              child: Text(tr('Cancelar edição')),
-                            ),
-                          ],
-                        ),
-                      ),
-                    campoTexto(
-                      label: tr('Faturamento bruto do dia'),
-                      hint: faturamentoHint,
-                      controller: faturamentoController,
-                      icon: Icons.attach_money,
-                      prefixText: currency.inputPrefix,
-                      helperText: tr(
-                        'Valor total recebido antes de descontar custos.',
-                      ),
-                      validator: validarMoedaOpcional,
-                    ),
-                    campoTexto(
-                      label: tr('KM inicial do veículo'),
-                      hint: tr('Ex.: 45.000'),
-                      controller: kmInicialController,
-                      icon: Icons.speed_outlined,
-                      helperText: tr(
-                        'Você pode salvar só este campo no início do dia e completar o restante depois.',
-                      ),
-                      validator: validarNumeroOpcional,
-                    ),
-                    campoTexto(
-                      label: tr('KM final do veículo'),
-                      hint: tr('Ex.: 45.120'),
-                      controller: kmFinalController,
-                      icon: Icons.pin_outlined,
-                      helperText: tr('Odômetro ao encerrar o dia.'),
-                      validator: validarKmFinal,
-                    ),
-                    campoTexto(
-                      label: tr('Quantidade de corridas'),
+                validator: validarMoedaOpcional,
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: campoTexto(
+                      label: tr('Corridas'),
                       hint: tr('Ex.: 15'),
                       controller: corridasController,
-                      icon: Icons.local_taxi_outlined,
                       keyboardType: TextInputType.number,
-                      helperText: tr(
-                        'Informe o total de viagens concluídas no dia.',
-                      ),
                       validator: validarInteiroOpcional,
                     ),
-                    campoTexto(
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: campoTexto(
                       label: tr('Tempo trabalhado'),
                       hint: tr('Ex.: 08:30'),
                       controller: horasController,
-                      icon: Icons.schedule_outlined,
                       keyboardType: TextInputType.datetime,
-                      helperText: tr('Use o formato hh:mm.'),
                       validator: validarHoras,
                     ),
-                    campoTexto(
-                      label: tr('Combustível gasto no dia'),
-                      hint: combustivelHint,
-                      controller: combustivelController,
-                      icon: Icons.local_gas_station_outlined,
-                      prefixText: currency.inputPrefix,
-                      helperText: tr('Some os abastecimentos do período.'),
-                      validator: validarMoedaOpcional,
+                  ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: campoTexto(
+                      label: tr('KM inicial do veículo'),
+                      hint: tr('Ex.: 45.000'),
+                      controller: kmInicialController,
+                      validator: validarNumeroOpcional,
+                      bottomSpacing: AppSpacing.xs,
                     ),
-                    campoTexto(
-                      label: tr('Despesas extras do dia'),
-                      hint: extrasHint,
-                      controller: extrasController,
-                      icon: Icons.receipt_long_outlined,
-                      prefixText: currency.inputPrefix,
-                      helperText: tr(
-                        'Inclua pedágio, lavagem ou outras despesas variáveis.',
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppTextField(
+                      label: tr('KM final do veículo'),
+                      hint: tr('Ex.: 45.120'),
+                      controller: kmFinalController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                      validator: (value) {
-                        return FormValidators.validateNonNegativeNumber(
-                          value,
-                          translate: tr,
-                        );
-                      },
+                      validator: validarKmFinal,
+                      autovalidateMode: autovalidate,
+                      bottomSpacing: AppSpacing.xs,
                     ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 55,
-                      child: ElevatedButton(
-                        onPressed: calcular,
-                        child: Text(
-                          acaoPrincipal,
-                          style: const TextStyle(fontSize: 17),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Text(
+                  tr(
+                    'Você pode salvar só este campo no início do dia e completar o restante depois.',
+                  ),
+                  style: AppTypography.caption,
                 ),
               ),
-              FormSectionCard(
-                title: tr('Resumo calculado'),
-                subtitle: tr(
-                  'Depois de salvar, você vê imediatamente o impacto no lucro do dia.',
-                ),
-                icon: Icons.analytics_outlined,
-                child: Column(
-                  children: [
-                    cardResumo(
-                      titulo: tr('Custo fixo diário base'),
-                      valor: formatarMoeda(custoDiario),
-                      icone: Icons.account_balance_wallet_outlined,
-                    ),
-                    cardResumo(
-                      titulo: tr('Custo fixo aplicado'),
-                      valor: formatarMoeda(custoFixoAplicadoHoje),
-                      icone: Icons.request_page_outlined,
-                    ),
-                    cardResumo(
-                      titulo: tr('KM rodado no dia'),
-                      valor: '${kmRodado.toStringAsFixed(1)} km',
-                      icone: Icons.route_outlined,
-                    ),
-                    cardResumo(
-                      titulo: lucroPositivo
-                          ? tr('Lucro do dia')
-                          : tr('Prejuízo do dia'),
-                      valor: formatarMoeda(lucro),
-                      icone: lucroPositivo
-                          ? Icons.trending_up
-                          : Icons.trending_down,
-                      corValor: lucroPositivo
-                          ? context.driveProfitPalette.profit
-                          : context.driveProfitPalette.loss,
-                    ),
-                  ],
-                ),
+              campoTexto(
+                label: tr('Combustível gasto no dia'),
+                hint: currency.inputExample(120.5),
+                controller: combustivelController,
+                prefixText: currency.inputPrefix,
+                helperText: tr('Some os abastecimentos do período.'),
+                validator: validarMoedaOpcional,
               ),
-              FormSectionCard(
-                title: tr('Histórico de lançamentos'),
-                subtitle: tr(
-                  'Consulte os dias anteriores, edite registros antigos e exclua o que não fizer mais sentido.',
+              campoTexto(
+                label: tr('Despesas extras do dia'),
+                hint: currency.inputExample(15),
+                controller: extrasController,
+                prefixText: currency.inputPrefix,
+                helperText: tr(
+                  'Inclua pedágio, lavagem ou outras despesas variáveis.',
                 ),
-                icon: Icons.history_outlined,
-                child: historico.isEmpty
-                    ? Text(tr('Nenhum lançamento salvo ainda.'))
-                    : Column(
-                        children: historico
-                            .map((item) => cardHistorico(item))
-                            .toList(),
-                      ),
+                validator: validarMoedaOpcional,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppButton(
+                label: acaoPrincipal,
+                loading: salvando,
+                onPressed: salvar,
               ),
             ],
           ),
         ),
-      ),
+        SectionHeader(
+          title: tr('Resumo calculado'),
+          subtitle: tr(
+            'Depois de salvar, você vê imediatamente o impacto no lucro do dia.',
+          ),
+        ),
+        AppListGroup(
+          children: [
+            AppListItem(
+              icon: AppIcons.fixedCost,
+              title: tr('Custo fixo diário base'),
+              value: formatarMoeda(custoDiario),
+            ),
+            AppListItem(
+              icon: AppIcons.wallet,
+              title: tr('Custo fixo aplicado'),
+              value: formatarMoeda(custoFixoAplicadoHoje),
+            ),
+            AppListItem(
+              icon: AppIcons.distance,
+              title: tr('KM rodado no dia'),
+              value: '${kmRodado.toStringAsFixed(1)} km',
+            ),
+            AppListItem(
+              icon: lucroPositivo ? AppIcons.profit : AppIcons.loss,
+              title: lucroPositivo ? tr('Lucro do dia') : tr('Prejuízo do dia'),
+              value: formatarMoeda(lucro),
+              valueColor: lucroPositivo ? AppColors.profit : AppColors.loss,
+              emphasized: true,
+            ),
+          ],
+        ),
+        if (carregando) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const Skeleton(height: 180, radius: AppRadius.lg),
+        ] else
+          ...secaoHistorico(tr),
+      ],
     );
   }
 }

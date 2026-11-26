@@ -2,16 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/theme/drive_profit_theme.dart';
 import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
 import '../../../core/utils/custos_fixos_helper.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
-import '../../../core/widgets/language_selector_field.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../auth/services/auth_service.dart';
 import '../../custos_fixos/pages/custos_fixos_page.dart';
 
@@ -123,12 +118,14 @@ class _ProfilePageState extends State<ProfilePage> {
         return;
       }
 
-      mostrarFeedback(
-        type: FormFeedbackType.success,
-        title: tr('Configurações salvas'),
-        message: tr('Seu perfil foi atualizado com sucesso neste aparelho.'),
-      );
+      setState(() {
+        feedbackType = null;
+        feedbackTitle = null;
+        feedbackMessage = null;
+      });
+      AppToast.show(context, message: tr('Perfil atualizado com sucesso.'));
     } catch (_) {
+      if (!mounted) return;
       mostrarFeedback(
         type: FormFeedbackType.error,
         title: tr('Não foi possível salvar'),
@@ -166,321 +163,205 @@ class _ProfilePageState extends State<ProfilePage> {
     return DateFormat(pattern, locale).format(data);
   }
 
-  Widget actionTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    bool destructive = false,
-  }) {
-    final accentColor = destructive
-        ? context.driveProfitPalette.loss
-        : Theme.of(context).colorScheme.primary;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: DriveProfitTheme.tintedCardDecoration(
-        context,
-        tint: destructive
-            ? const Color(0xFFFBEAEA)
-            : context.driveProfitPalette.cardTint,
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-        leading: Icon(icon, color: accentColor),
-        title: Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: destructive ? context.driveProfitPalette.loss : null,
-          ),
-        ),
-        subtitle: Text(subtitle),
-        trailing: Icon(Icons.chevron_right_rounded, color: accentColor),
-        onTap: onTap,
-      ),
+  Future<void> abrirCustosFixos() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CustosFixosPage()),
     );
-  }
-
-  Widget infoCard({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: DriveProfitTheme.tintedCardDecoration(context),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 4),
-                Text(value, style: Theme.of(context).textTheme.titleMedium),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    await carregarPerfil();
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final tr = l.text;
+    final tr = AppLocalizations.of(context).text;
     final displayName = nomeController.text.trim().isEmpty
         ? tr('Motorista DriveProfit')
         : nomeController.text.trim();
+    final autovalidate = tentandoSalvar
+        ? AutovalidateMode.onUserInteraction
+        : AutovalidateMode.disabled;
 
-    if (carregando) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Perfil e configurações')),
-        centerTitle: true,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: DriveProfitTheme.tintedCardDecoration(context),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  child: Text(
-                    displayName[0].toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+    return ScreenContainer(
+      title: tr('Perfil'),
+      children: carregando
+          ? const [ScreenSkeleton()]
+          : [
+              MergeSemantics(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        displayName[0].toUpperCase(),
+                        style: AppTypography.title.copyWith(
+                          color: AppColors.accent,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        displayName,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        l.text(
-                          'Organize seus dados de acesso e suas preferências principais em um só lugar.',
-                        ),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          FormSectionCard(
-            title: tr('Idioma do aplicativo'),
-            subtitle: tr('Escolha o idioma usado em todas as telas do app.'),
-            icon: Icons.language_outlined,
-            child: const LanguageSelectorField(),
-          ),
-          Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                if (feedbackType != null &&
-                    feedbackTitle != null &&
-                    feedbackMessage != null)
-                  FormFeedbackBanner(
-                    title: feedbackTitle!,
-                    message: feedbackMessage!,
-                    type: feedbackType!,
-                  ),
-                FormSectionCard(
-                  title: tr('Dados da conta'),
-                  subtitle: tr(
-                    'Essas informações ajudam a identificar o usuário e deixam o app mais pronto para uso comercial.',
-                  ),
-                  icon: Icons.person_outline_rounded,
-                  child: Column(
-                    children: [
-                      AppTextField(
-                        label: tr('Nome'),
-                        controller: nomeController,
-                        hint: tr('Como você quer aparecer no app'),
-                        isFormField: true,
-                        autovalidateMode: tentandoSalvar
-                            ? AutovalidateMode.onUserInteraction
-                            : AutovalidateMode.disabled,
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return tr('Informe o nome do usuário.');
-                          }
-                          return null;
-                        },
-                      ),
-                      AppTextField(
-                        label: tr('E-mail'),
-                        controller: emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        hint: tr('nome@exemplo.com'),
-                        helperText: tr(
-                          'O e-mail de login é gerenciado pela autenticação e não pode ser alterado aqui.',
-                        ),
-                        readOnly: true,
-                        isFormField: true,
-                        validator: (value) =>
-                            FormValidators.validateEmail(value, translate: tr),
-                      ),
-                      AppTextField(
-                        label: tr('Celular'),
-                        controller: celularController,
-                        keyboardType: TextInputType.phone,
-                        hint: tr('(11) 99999-9999'),
-                        isFormField: true,
-                        autovalidateMode: tentandoSalvar
-                            ? AutovalidateMode.onUserInteraction
-                            : AutovalidateMode.disabled,
-                        validator: (value) {
-                          final numeros =
-                              value?.replaceAll(RegExp(r'\D'), '') ?? '';
-                          if (numeros.isEmpty) {
-                            return tr('Informe um celular para contato.');
-                          }
-                          if (numeros.length < 10) {
-                            return tr('Digite um número válido com DDD.');
-                          }
-                          return null;
-                        },
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: DropdownButtonFormField<String>(
-                          initialValue: moedaSelecionada,
-                          autovalidateMode: tentandoSalvar
-                              ? AutovalidateMode.onUserInteraction
-                              : AutovalidateMode.disabled,
-                          decoration: InputDecoration(
-                            labelText: tr('Moeda'),
-                            helperText: tr(
-                              'Define a preferência monetária salva para o perfil.',
-                            ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            style: AppTypography.headline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          items: CurrencyController.supportedCurrencies
-                              .map(
-                                (option) => DropdownMenuItem(
-                                  value: option.code,
-                                  child: Text(
-                                    '${tr(option.label)} (${option.symbol})',
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value == null) {
-                              return;
-                            }
-                            setState(() {
-                              moedaSelecionada = value;
-                            });
-                          },
-                        ),
+                          const SizedBox(height: 2),
+                          Text(
+                            emailController.text,
+                            style: AppTypography.callout,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                      infoCard(
-                        icon: Icons.event_available_outlined,
-                        label: tr('Data de início de uso'),
-                        value: formatarDataInicio(dataInicioUso),
-                      ),
-                      const SizedBox(height: 6),
-                      AppButton(
-                        label: tr('Salvar configurações'),
-                        onPressed: salvarPerfil,
-                        icon: Icons.save_outlined,
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+              SectionHeader(title: tr('Preferências')),
+              AppListGroup(
+                children: [
+                  const LanguageSelectorField(),
+                  AppListItem(
+                    icon: AppIcons.fixedCost,
+                    title: tr('Custos fixos'),
+                    subtitle: tr(
+                      'Custo diário estimado: {value}',
+                      params: {'value': formatarMoeda(custoFixoDiario)},
+                    ),
+                    value: formatarMoeda(totalCustosFixos),
+                    valueColor: AppColors.textSecondary,
+                    onTap: abrirCustosFixos,
                   ),
+                ],
+              ),
+              SectionHeader(
+                title: tr('Dados da conta'),
+                subtitle: tr(
+                  'Essas informações ajudam a identificar o usuário e deixam o app mais pronto para uso comercial.',
                 ),
-              ],
-            ),
-          ),
-          FormSectionCard(
-            title: tr('Custos fixos'),
-            subtitle: tr(
-              'O app continua com a configuração detalhada na tela própria, mas você consegue acompanhar o resumo daqui.',
-            ),
-            icon: Icons.account_balance_wallet_outlined,
-            child: Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: DriveProfitTheme.tintedCardDecoration(context),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l.text(
-                          'Total mensal: {value}',
-                          params: {'value': formatarMoeda(totalCustosFixos)},
-                        ),
-                        style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (feedbackType != null &&
+                  feedbackTitle != null &&
+                  feedbackMessage != null)
+                FormFeedbackBanner(
+                  title: feedbackTitle!,
+                  message: feedbackMessage!,
+                  type: feedbackType!,
+                ),
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppTextField(
+                      label: tr('Nome'),
+                      controller: nomeController,
+                      hint: tr('Como você quer aparecer no app'),
+                      textCapitalization: TextCapitalization.words,
+                      autofillHints: const [AutofillHints.name],
+                      autovalidateMode: autovalidate,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return tr('Informe o nome do usuário.');
+                        }
+                        return null;
+                      },
+                    ),
+                    AppTextField(
+                      label: tr('E-mail'),
+                      controller: emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      hint: tr('nome@exemplo.com'),
+                      helperText: tr(
+                        'O e-mail de login é gerenciado pela autenticação e não pode ser alterado aqui.',
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        tr(
-                          'Custo diário estimado: {value}',
-                          params: {'value': formatarMoeda(custoFixoDiario)},
-                        ),
-                        style: Theme.of(context).textTheme.bodyLarge,
+                      prefixIcon: AppIcons.lock,
+                      readOnly: true,
+                      validator: (value) =>
+                          FormValidators.validateEmail(value, translate: tr),
+                    ),
+                    AppTextField(
+                      label: tr('Celular'),
+                      controller: celularController,
+                      keyboardType: TextInputType.phone,
+                      hint: tr('(11) 99999-9999'),
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      autovalidateMode: autovalidate,
+                      validator: (value) {
+                        final numeros =
+                            value?.replaceAll(RegExp(r'\D'), '') ?? '';
+                        if (numeros.isEmpty) {
+                          return tr('Informe um celular para contato.');
+                        }
+                        if (numeros.length < 10) {
+                          return tr('Digite um número válido com DDD.');
+                        }
+                        return null;
+                      },
+                    ),
+                    AppSelectField<String>(
+                      label: tr('Moeda'),
+                      value: moedaSelecionada,
+                      helperText: tr(
+                        'Define a preferência monetária salva para o perfil.',
                       ),
-                    ],
+                      autovalidateMode: autovalidate,
+                      options: CurrencyController.supportedCurrencies
+                          .map(
+                            (option) => AppSelectOption(
+                              value: option.code,
+                              label: '${tr(option.label)} (${option.symbol})',
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          moedaSelecionada = value;
+                        });
+                      },
+                    ),
+                    AppListGroup(
+                      children: [
+                        AppListItem(
+                          icon: AppIcons.startDate,
+                          title: tr('Data de início de uso'),
+                          subtitle: formatarDataInicio(dataInicioUso),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppButton(
+                      label: tr('Salvar configurações'),
+                      onPressed: salvarPerfil,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              AppListGroup(
+                children: [
+                  AppListItem(
+                    icon: AppIcons.logout,
+                    title: tr('Sair da conta'),
+                    subtitle: tr('Encerrar a sessão neste aparelho.'),
+                    destructive: true,
+                    onTap: sair,
                   ),
-                ),
-                const SizedBox(height: 12),
-                AppButton(
-                  label: tr('Editar custos fixos'),
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const CustosFixosPage(),
-                      ),
-                    );
-                    await carregarPerfil();
-                  },
-                  icon: Icons.tune_rounded,
-                ),
-              ],
-            ),
-          ),
-          actionTile(
-            icon: Icons.logout_rounded,
-            title: tr('Sair da conta'),
-            subtitle: tr('Encerrar a sessão neste aparelho.'),
-            onTap: sair,
-            destructive: true,
-          ),
-        ],
-      ),
+                ],
+              ),
+            ],
     );
   }
 

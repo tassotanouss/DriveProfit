@@ -5,11 +5,7 @@ import '../../../core/utils/app_preferences.dart';
 import '../../../core/utils/currency_scope.dart';
 import '../../../core/utils/custos_fixos_helper.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/form_feedback_banner.dart';
-import '../../../core/widgets/form_section_card.dart';
-import '../../../core/widgets/summary_card.dart';
+import '../../../core/widgets/widgets.dart';
 
 class CustosFixosPage extends StatefulWidget {
   const CustosFixosPage({super.key});
@@ -83,6 +79,8 @@ class _CustosFixosPageState extends State<CustosFixosPage> {
 
   Future<void> carregarDados() async {
     final prefs = await AppPreferences.load();
+
+    if (!mounted) return;
 
     parcelaController.text = prefs.getString('parcela') ?? '';
     seguroController.text = prefs.getString('seguro') ?? '';
@@ -170,22 +168,17 @@ class _CustosFixosPageState extends State<CustosFixosPage> {
       possuiCustosSalvos = true;
     });
 
-    mostrarFeedback(
-      type: FormFeedbackType.success,
-      title: jaPossuiaCustos ? tr('Custos atualizados') : tr('Custos salvos'),
-      message: tr(
-        'Seus custos fixos foram registrados e já podem ser usados nos cálculos diários.',
-      ),
-    );
+    setState(() {
+      feedbackType = null;
+      feedbackTitle = null;
+      feedbackMessage = null;
+    });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          jaPossuiaCustos
-              ? tr('Custos fixos atualizados com sucesso.')
-              : tr('Custos fixos salvos com sucesso.'),
-        ),
-      ),
+    AppToast.show(
+      context,
+      message: jaPossuiaCustos
+          ? tr('Custos fixos atualizados com sucesso.')
+          : tr('Custos fixos salvos com sucesso.'),
     );
   }
 
@@ -208,6 +201,31 @@ class _CustosFixosPageState extends State<CustosFixosPage> {
     super.dispose();
   }
 
+  Widget campo({
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    required String helper,
+    TextInputAction action = TextInputAction.next,
+  }) {
+    final currency = CurrencyScope.of(context);
+
+    return AppTextField(
+      label: label,
+      hint: hint,
+      controller: controller,
+      helperText: helper,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: action,
+      prefixText: currency.inputPrefix,
+      autovalidateMode: tentouSalvar
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
+      onChanged: (_) => calcularCustos(),
+      validator: validarValorMonetario,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = AppLocalizations.of(context).text;
@@ -215,163 +233,126 @@ class _CustosFixosPageState extends State<CustosFixosPage> {
         ? tr('Atualizar custos fixos')
         : tr('Salvar custos fixos');
     final currency = CurrencyScope.of(context);
-    final parcelaHint = currency.inputExample(1450);
-    final seguroHint = currency.inputExample(320);
-    final ipvaHint = currency.inputExample(180);
-    final manutencaoHint = currency.inputExample(250);
-    final outrosHint = currency.inputExample(90);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Custos fixos')), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
+    return ScreenContainer(
+      title: tr('Custos fixos'),
+      children: [
+        if (feedbackType != null &&
+            feedbackTitle != null &&
+            feedbackMessage != null)
+          FormFeedbackBanner(
+            title: feedbackTitle!,
+            message: feedbackMessage!,
+            type: feedbackType!,
+          ),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Total mensal'), style: AppTypography.label),
+                const SizedBox(height: AppSpacing.xs),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatarMoeda(totalMensal),
+                    style: AppTypography.display,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const Divider(),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Resumo(
+                        label: tr('Custo fixo diário'),
+                        value: formatarMoeda(custoDiario),
+                      ),
+                    ),
+                    Expanded(
+                      child: _Resumo(
+                        label: tr('Dias do mês'),
+                        value: diasDoMes.toString(),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        SectionHeader(
+          title: tr('Despesas recorrentes'),
+          subtitle: tr(
+            'Preencha apenas o que realmente faz parte da sua rotina mensal. Os totais são atualizados em tempo real.',
+          ),
+        ),
+        Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (feedbackType != null &&
-                  feedbackTitle != null &&
-                  feedbackMessage != null)
-                FormFeedbackBanner(
-                  title: feedbackTitle!,
-                  message: feedbackMessage!,
-                  type: feedbackType!,
-                ),
-              FormSectionCard(
-                title: tr('Resumo mensal'),
-                subtitle: tr(
-                  'Veja quanto seus custos recorrentes representam no mês e no dia.',
-                ),
-                icon: Icons.pie_chart_outline,
-                child: Row(
-                  children: [
-                    SummaryCard(
-                      title: tr('TOTAL MENSAL'),
-                      value: formatarMoeda(totalMensal),
-                      compact: true,
-                      expanded: true,
-                    ),
-                    SummaryCard(
-                      title: tr('CUSTO DIÁRIO'),
-                      value: formatarMoeda(custoDiario),
-                      compact: true,
-                      expanded: true,
-                    ),
-                    SummaryCard(
-                      title: tr('DIAS DO MÊS'),
-                      value: diasDoMes.toString(),
-                      compact: true,
-                      expanded: true,
-                    ),
-                  ],
+              campo(
+                label: tr('Parcela do carro'),
+                hint: currency.inputExample(1450),
+                controller: parcelaController,
+                helper: tr('Inclua aqui financiamentos ou leasing do veículo.'),
+              ),
+              campo(
+                label: tr('Seguro do veículo'),
+                hint: currency.inputExample(320),
+                controller: seguroController,
+                helper: tr('Valor médio mensal do seguro.'),
+              ),
+              campo(
+                label: tr('IPVA provisionado'),
+                hint: currency.inputExample(180),
+                controller: ipvaController,
+                helper: tr('Use o valor mensal reservado para o imposto.'),
+              ),
+              campo(
+                label: tr('Reserva para manutenção'),
+                hint: currency.inputExample(250),
+                controller: manutencaoController,
+                helper: tr('Considere revisões, pneus e pequenos reparos.'),
+              ),
+              campo(
+                label: tr('Outros'),
+                hint: currency.inputExample(90),
+                controller: outrosController,
+                action: TextInputAction.done,
+                helper: tr(
+                  'Inclua qualquer outro gasto mensal recorrente que não se encaixe nas categorias acima.',
                 ),
               ),
-              FormSectionCard(
-                title: tr('Despesas recorrentes'),
-                subtitle: tr(
-                  'Preencha apenas o que realmente faz parte da sua rotina mensal. Os totais são atualizados em tempo real.',
-                ),
-                icon: Icons.receipt_long_outlined,
-                child: Column(
-                  children: [
-                    AppTextField(
-                      label: tr('Parcela do carro'),
-                      hint: parcelaHint,
-                      controller: parcelaController,
-                      helperText: tr(
-                        'Inclua aqui financiamentos ou leasing do veículo.',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      onChanged: (_) => calcularCustos(),
-                      validator: validarValorMonetario,
-                    ),
-                    AppTextField(
-                      label: tr('Seguro do veículo'),
-                      hint: seguroHint,
-                      controller: seguroController,
-                      helperText: tr('Valor médio mensal do seguro.'),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      onChanged: (_) => calcularCustos(),
-                      validator: validarValorMonetario,
-                    ),
-                    AppTextField(
-                      label: tr('IPVA provisionado'),
-                      hint: ipvaHint,
-                      controller: ipvaController,
-                      helperText: tr(
-                        'Use o valor mensal reservado para o imposto.',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      onChanged: (_) => calcularCustos(),
-                      validator: validarValorMonetario,
-                    ),
-                    AppTextField(
-                      label: tr('Reserva para manutenção'),
-                      hint: manutencaoHint,
-                      controller: manutencaoController,
-                      helperText: tr(
-                        'Considere revisões, pneus e pequenos reparos.',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      onChanged: (_) => calcularCustos(),
-                      validator: validarValorMonetario,
-                    ),
-                    AppTextField(
-                      label: tr('Outros'),
-                      hint: outrosHint,
-                      controller: outrosController,
-                      helperText: tr(
-                        'Inclua qualquer outro gasto mensal recorrente que não se encaixe nas categorias acima.',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      prefixText: currency.inputPrefix,
-                      isFormField: true,
-                      autovalidateMode: tentouSalvar
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      onChanged: (_) => calcularCustos(),
-                      validator: validarValorMonetario,
-                    ),
-                    const SizedBox(height: 8),
-                    AppButton(label: acaoPrincipal, onPressed: salvarCustos),
-                  ],
-                ),
-              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppButton(label: acaoPrincipal, onPressed: salvarCustos),
             ],
           ),
         ),
-      ),
+      ],
+    );
+  }
+}
+
+class _Resumo extends StatelessWidget {
+  const _Resumo({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppTypography.caption),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(value, style: AppTypography.bodyStrong),
+      ],
     );
   }
 }

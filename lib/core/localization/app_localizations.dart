@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+/// Assinatura de AppLocalizations.text, para repassar o tradutor.
+typedef Translate =
+    String Function(String original, {Map<String, String>? params});
+
 class AppLocalizations {
   const AppLocalizations(this.locale);
 
@@ -172,8 +176,7 @@ class AppLocalizations {
       'O app continua com a configuração detalhada na tela própria, mas você consegue acompanhar o resumo daqui.':
           'The app keeps the detailed setup on its own screen, but you can follow the summary from here.',
       'Total mensal: {value}': 'Monthly total: {value}',
-      'Custo diário estimado: {value}':
-          'Estimated daily cost: {value}',
+      'Custo diário estimado: {value}': 'Estimated daily cost: {value}',
       'Editar custos fixos': 'Edit fixed costs',
       'Sair da conta': 'Sign out',
       'Encerrar a sessão neste aparelho.': 'End the session on this device.',
@@ -196,8 +199,7 @@ class AppLocalizations {
           'Use a value greater than or equal to zero.',
       'Preencha este campo.': 'Fill in this field.',
       'Digite um número inteiro válido.': 'Enter a valid whole number.',
-      'Informe quanto tempo você trabalhou.':
-          'Enter how long you worked.',
+      'Informe quanto tempo você trabalhou.': 'Enter how long you worked.',
       'Use um horário válido no formato hh:mm.':
           'Use a valid time in hh:mm format.',
       'Meta: {value}': 'Goal: {value}',
@@ -292,8 +294,7 @@ class AppLocalizations {
       'Custos fixos atualizados com sucesso.':
           'Fixed costs updated successfully.',
       'Custos fixos salvos com sucesso.': 'Fixed costs saved successfully.',
-      'Informe um valor para este campo.':
-          'Enter a value for this field.',
+      'Informe um valor para este campo.': 'Enter a value for this field.',
       'Veja quanto seus custos recorrentes representam no mês e no dia.':
           'See how much your recurring costs represent in the month and per day.',
       'TOTAL MENSAL': 'MONTHLY TOTAL',
@@ -308,8 +309,7 @@ class AppLocalizations {
           'Include vehicle financing or leasing here.',
       'Seguro do veículo': 'Vehicle insurance',
       'Ex.: 320,00': 'E.g.: 320.00',
-      'Valor médio mensal do seguro.':
-          'Average monthly insurance value.',
+      'Valor médio mensal do seguro.': 'Average monthly insurance value.',
       'IPVA provisionado': 'Reserved vehicle tax',
       'Ex.: 180,00': 'E.g.: 180.00',
       'Use o valor mensal reservado para o imposto.':
@@ -338,10 +338,8 @@ class AppLocalizations {
           'Today\'s result was saved. Applied fixed cost: {value}.',
       'Lançamento de {date} atualizado com sucesso.':
           'Entry for {date} updated successfully.',
-      'KM inicial salvo com sucesso.':
-          'Starting odometer saved successfully.',
-      'Lançamento atualizado com sucesso.':
-          'Entry updated successfully.',
+      'KM inicial salvo com sucesso.': 'Starting odometer saved successfully.',
+      'Lançamento atualizado com sucesso.': 'Entry updated successfully.',
       'Lançamento salvo com sucesso.': 'Entry saved successfully.',
       'Excluir lançamento': 'Delete entry',
       'Deseja excluir o lançamento de {date}? Essa ação não poderá ser desfeita.':
@@ -375,8 +373,7 @@ class AppLocalizations {
           'Partial record saved with the starting odometer.',
       'Faturamento: {value}': 'Revenue: {value}',
       'KM rodado: {value} km': 'Kilometers driven: {value} km',
-      'Odômetro: {start} até {end}':
-          'Odometer: {start} to {end}',
+      'Odômetro: {start} até {end}': 'Odometer: {start} to {end}',
       'Corridas: {value}': 'Trips: {value}',
       'Horas trabalhadas: {value}': 'Hours worked: {value}',
       'Combustível: {value}': 'Fuel: {value}',
@@ -438,6 +435,69 @@ class AppLocalizations {
       'Consulte os dias anteriores, edite registros antigos e exclua o que não fizer mais sentido.':
           'Check previous days, edit older records, and delete what no longer makes sense.',
       'Nenhum lançamento salvo ainda.': 'No entries saved yet.',
+      // Dark Minimal (redesign)
+      'Hoje': 'Today',
+      'Meta não definida': 'No goal set',
+      'Buscar por data': 'Search by date',
+      'Nenhum resultado para essa busca.': 'No results for this search.',
+      'Mostrar mais': 'Show more',
+      'Dia': 'Day',
+      'Semana': 'Week',
+      'Mês': 'Month',
+      'Período anterior': 'Previous period',
+      'Próximo período': 'Next period',
+      'Selecionar período': 'Select period',
+      'Lucro líquido': 'Net profit',
+      'Despesas totais': 'Total expenses',
+      'Média por dia': 'Average per day',
+      'Por hora': 'Per hour',
+      'Dias trabalhados': 'Days worked',
+      'Combustível': 'Fuel',
+      'Preferências': 'Preferences',
+      'Total mensal': 'Monthly total',
+      'Dias do mês': 'Days in month',
+      'Custo fixo aplicado': 'Fixed cost applied',
+      'A confirmação precisa ser igual à senha.':
+          'The confirmation must match the password.',
+      'A data não pode ser no futuro.': 'The date cannot be in the future.',
+      'Confira nome e celular antes de salvar as configurações.':
+          'Check your name and phone before saving the settings.',
+      'Confirme sua senha para finalizar o cadastro.':
+          'Confirm your password to finish signing up.',
+      'Digite nome e sobrenome para facilitar a identificação.':
+          'Enter your first and last name.',
+      'Digite uma data válida.': 'Enter a valid date.',
+      'Enviar link de recuperação': 'Send recovery link',
+      'Esqueci minha senha': 'Forgot my password',
+      'Informe o e-mail da conta para receber o link de redefinição.':
+          'Enter your account email to receive the reset link.',
+      'Informe seu celular com DDD.': 'Enter your phone number with area code.',
+      'Informe seu nome completo.': 'Enter your full name.',
+      'Informe sua data de nascimento.': 'Enter your birth date.',
+      'Informe sua senha para entrar.': 'Enter your password to sign in.',
+      'Informe um e-mail válido para recuperar a senha.':
+          'Enter a valid email to recover your password.',
+      'Link enviado': 'Link sent',
+      'Não foi possível criar a conta': 'Could not create the account',
+      'Não foi possível entrar': 'Could not sign in',
+      'Não foi possível enviar o link': 'Could not send the link',
+      'Não foi possível salvar': 'Could not save',
+      'O e-mail de login é gerenciado pela autenticação e não pode ser alterado aqui.':
+          'Your sign-in email is managed by authentication and cannot be changed here.',
+      'Recuperar senha': 'Recover password',
+      'Se existir uma conta com o e-mail {email}, você receberá as instruções de redefinição. Confira também Spam, Lixeira e Promoções.':
+          'If an account exists for {email}, you will receive reset instructions. Also check Spam, Trash and Promotions.',
+      'Selecione uma opção para continuar.': 'Select an option to continue.',
+      'Sua conta já está pronta e a sessão foi iniciada.':
+          'Your account is ready and you are signed in.',
+      'Sua sessão foi restaurada com segurança neste aparelho.':
+          'Your session was securely restored on this device.',
+      'Tente novamente em alguns instantes.': 'Please try again in a moment.',
+      'Use exatamente o mesmo e-mail cadastrado. Se a mensagem não chegar, confira Spam, Lixeira e Promoções.':
+          'Use exactly the same email you signed up with. If the message does not arrive, check Spam, Trash and Promotions.',
+      'Use o formato DD/MM/AAAA.': 'Use the DD/MM/YYYY format.',
+      'Use seu e-mail e sua senha cadastrados para continuar.':
+          'Use your registered email and password to continue.',
     },
     'es': {
       'Idioma do aplicativo': 'Idioma de la app',
@@ -548,37 +608,30 @@ class AppLocalizations {
       'O app continua com a configuração detalhada na tela própria, mas você consegue acompanhar o resumo daqui.':
           'La app mantiene la configuración detallada en su propia pantalla, pero puedes seguir el resumen desde aquí.',
       'Total mensal: {value}': 'Total mensual: {value}',
-      'Custo diário estimado: {value}':
-          'Costo diario estimado: {value}',
+      'Custo diário estimado: {value}': 'Costo diario estimado: {value}',
       'Editar custos fixos': 'Editar costos fijos',
       'Sair da conta': 'Cerrar sesión',
       'Encerrar a sessão neste aparelho.':
           'Cerrar la sesión en este dispositivo.',
-      'Informe um e-mail para continuar.':
-          'Ingresa un correo para continuar.',
+      'Informe um e-mail para continuar.': 'Ingresa un correo para continuar.',
       'Digite um e-mail válido.': 'Ingresa un correo válido.',
       'Crie uma senha para proteger sua conta.':
           'Crea una contraseña para proteger tu cuenta.',
-      'Use pelo menos 8 caracteres.':
-          'Usa al menos 8 caracteres.',
+      'Use pelo menos 8 caracteres.': 'Usa al menos 8 caracteres.',
       'Inclua ao menos uma letra maiúscula.':
           'Incluye al menos una letra mayúscula.',
       'Inclua ao menos uma letra minúscula.':
           'Incluye al menos una letra minúscula.',
-      'Inclua ao menos um número.':
-          'Incluye al menos un número.',
+      'Inclua ao menos um número.': 'Incluye al menos un número.',
       'Inclua ao menos um caractere especial.':
           'Incluye al menos un carácter especial.',
-      'Não use espaços na senha.':
-          'No uses espacios en la contraseña.',
-      'Informe um valor para continuar.':
-          'Ingresa un valor para continuar.',
+      'Não use espaços na senha.': 'No uses espacios en la contraseña.',
+      'Informe um valor para continuar.': 'Ingresa un valor para continuar.',
       'Digite um número válido.': 'Ingresa un número válido.',
       'Use um valor igual ou maior que zero.':
           'Usa un valor igual o mayor que cero.',
       'Preencha este campo.': 'Completa este campo.',
-      'Digite um número inteiro válido.':
-          'Ingresa un número entero válido.',
+      'Digite um número inteiro válido.': 'Ingresa un número entero válido.',
       'Informe quanto tempo você trabalhou.':
           'Informa cuánto tiempo trabajaste.',
       'Use um horário válido no formato hh:mm.':
@@ -590,8 +643,7 @@ class AppLocalizations {
       'Meta batida': 'Meta alcanzada',
       'Meta ainda não atingida': 'Meta aún no alcanzada',
       'Custos fixos restantes no mês': 'Costos fijos restantes del mes',
-      '{covered} de {total} já cobertos':
-          '{covered} de {total} ya cubiertos',
+      '{covered} de {total} já cobertos': '{covered} de {total} ya cubiertos',
       'Média diária necessária neste mês: {value}':
           'Promedio diario necesario este mes: {value}',
       'Ainda não há lançamentos suficientes para mostrar o gráfico.':
@@ -675,8 +727,7 @@ class AppLocalizations {
       'Custos fixos atualizados com sucesso.':
           'Costos fijos actualizados con éxito.',
       'Custos fixos salvos com sucesso.': 'Costos fijos guardados con éxito.',
-      'Informe um valor para este campo.':
-          'Ingresa un valor para este campo.',
+      'Informe um valor para este campo.': 'Ingresa un valor para este campo.',
       'Veja quanto seus custos recorrentes representam no mês e no dia.':
           'Mira cuánto representan tus costos recurrentes en el mes y en el día.',
       'TOTAL MENSAL': 'TOTAL MENSUAL',
@@ -691,8 +742,7 @@ class AppLocalizations {
           'Incluye aquí financiaciones o leasing del vehículo.',
       'Seguro do veículo': 'Seguro del vehículo',
       'Ex.: 320,00': 'Ej.: 320,00',
-      'Valor médio mensal do seguro.':
-          'Valor promedio mensual del seguro.',
+      'Valor médio mensal do seguro.': 'Valor promedio mensual del seguro.',
       'IPVA provisionado': 'IPVA provisionado',
       'Ex.: 180,00': 'Ej.: 180,00',
       'Use o valor mensal reservado para o imposto.':
@@ -722,8 +772,7 @@ class AppLocalizations {
       'Lançamento de {date} atualizado com sucesso.':
           'Registro de {date} actualizado con éxito.',
       'KM inicial salvo com sucesso.': 'KM inicial guardado con éxito.',
-      'Lançamento atualizado com sucesso.':
-          'Registro actualizado con éxito.',
+      'Lançamento atualizado com sucesso.': 'Registro actualizado con éxito.',
       'Lançamento salvo com sucesso.': 'Registro guardado con éxito.',
       'Excluir lançamento': 'Eliminar registro',
       'Deseja excluir o lançamento de {date}? Essa ação não poderá ser desfeita.':
@@ -757,8 +806,7 @@ class AppLocalizations {
           'Registro parcial guardado con el KM inicial.',
       'Faturamento: {value}': 'Facturación: {value}',
       'KM rodado: {value} km': 'KM recorridos: {value} km',
-      'Odômetro: {start} até {end}':
-          'Odómetro: {start} hasta {end}',
+      'Odômetro: {start} até {end}': 'Odómetro: {start} hasta {end}',
       'Corridas: {value}': 'Viajes: {value}',
       'Horas trabalhadas: {value}': 'Horas trabajadas: {value}',
       'Combustível: {value}': 'Combustible: {value}',
@@ -772,8 +820,7 @@ class AppLocalizations {
           'Estás editando el registro de {date}. Revisa los campos de KM antes de guardar, porque los registros antiguos no guardaban el odómetro inicial y final.',
       'Modo de edição': 'Modo de edición',
       'Editar': 'Editar',
-      'Salvar alterações de {date}':
-          'Guardar cambios de {date}',
+      'Salvar alterações de {date}': 'Guardar cambios de {date}',
       'Atualizar lançamento de hoje': 'Actualizar registro de hoy',
       'Salvar lançamento de hoje': 'Guardar registro de hoy',
       'Editar lançamento': 'Editar registro',
@@ -794,8 +841,7 @@ class AppLocalizations {
           'Puedes guardar solo este campo al inicio del día y completar el resto después.',
       'KM final do veículo': 'KM final del vehículo',
       'Ex.: 45.120': 'Ej.: 45.120',
-      'Odômetro ao encerrar o dia.':
-          'Odómetro al finalizar el día.',
+      'Odômetro ao encerrar o dia.': 'Odómetro al finalizar el día.',
       'Quantidade de corridas': 'Cantidad de viajes',
       'Ex.: 15': 'Ej.: 15',
       'Informe o total de viagens concluídas no dia.':
@@ -821,13 +867,79 @@ class AppLocalizations {
       'Histórico de lançamentos': 'Historial de registros',
       'Consulte os dias anteriores, edite registros antigos e exclua o que não fizer mais sentido.':
           'Consulta los días anteriores, edita registros antiguos y elimina lo que ya no tenga sentido.',
-      'Nenhum lançamento salvo ainda.':
-          'Todavía no hay registros guardados.',
+      'Nenhum lançamento salvo ainda.': 'Todavía no hay registros guardados.',
+      // Dark Minimal (redesign)
+      'Hoje': 'Hoy',
+      'Meta não definida': 'Meta no definida',
+      'Buscar por data': 'Buscar por fecha',
+      'Nenhum resultado para essa busca.':
+          'No hay resultados para esta búsqueda.',
+      'Mostrar mais': 'Mostrar más',
+      'Dia': 'Día',
+      'Semana': 'Semana',
+      'Mês': 'Mes',
+      'Período anterior': 'Período anterior',
+      'Próximo período': 'Próximo período',
+      'Selecionar período': 'Seleccionar período',
+      'Lucro líquido': 'Ganancia neta',
+      'Despesas totais': 'Gastos totales',
+      'Média por dia': 'Promedio por día',
+      'Por hora': 'Por hora',
+      'Dias trabalhados': 'Días trabajados',
+      'Combustível': 'Combustible',
+      'Preferências': 'Preferencias',
+      'Total mensal': 'Total mensual',
+      'Dias do mês': 'Días del mes',
+      'Custo fixo aplicado': 'Costo fijo aplicado',
+      'A confirmação precisa ser igual à senha.':
+          'La confirmación debe coincidir con la contraseña.',
+      'A data não pode ser no futuro.': 'La fecha no puede ser futura.',
+      'Confira nome e celular antes de salvar as configurações.':
+          'Revisa tu nombre y celular antes de guardar la configuración.',
+      'Confirme sua senha para finalizar o cadastro.':
+          'Confirma tu contraseña para finalizar el registro.',
+      'Digite nome e sobrenome para facilitar a identificação.':
+          'Escribe nombre y apellido para facilitar la identificación.',
+      'Digite uma data válida.': 'Escribe una fecha válida.',
+      'Enviar link de recuperação': 'Enviar enlace de recuperación',
+      'Esqueci minha senha': 'Olvidé mi contraseña',
+      'Informe o e-mail da conta para receber o link de redefinição.':
+          'Informa el correo de la cuenta para recibir el enlace de restablecimiento.',
+      'Informe seu celular com DDD.': 'Informa tu celular con código de área.',
+      'Informe seu nome completo.': 'Informa tu nombre completo.',
+      'Informe sua data de nascimento.': 'Informa tu fecha de nacimiento.',
+      'Informe sua senha para entrar.': 'Informa tu contraseña para entrar.',
+      'Informe um e-mail válido para recuperar a senha.':
+          'Informa un correo válido para recuperar la contraseña.',
+      'Link enviado': 'Enlace enviado',
+      'Não foi possível criar a conta': 'No fue posible crear la cuenta',
+      'Não foi possível entrar': 'No fue posible entrar',
+      'Não foi possível enviar o link': 'No fue posible enviar el enlace',
+      'Não foi possível salvar': 'No fue posible guardar',
+      'O e-mail de login é gerenciado pela autenticação e não pode ser alterado aqui.':
+          'El correo de acceso lo gestiona la autenticación y no se puede cambiar aquí.',
+      'Recuperar senha': 'Recuperar contraseña',
+      'Se existir uma conta com o e-mail {email}, você receberá as instruções de redefinição. Confira também Spam, Lixeira e Promoções.':
+          'Si existe una cuenta con el correo {email}, recibirás las instrucciones de restablecimiento. Revisa también Spam, Papelera y Promociones.',
+      'Selecione uma opção para continuar.':
+          'Selecciona una opción para continuar.',
+      'Sua conta já está pronta e a sessão foi iniciada.':
+          'Tu cuenta ya está lista y la sesión fue iniciada.',
+      'Sua sessão foi restaurada com segurança neste aparelho.':
+          'Tu sesión fue restaurada de forma segura en este dispositivo.',
+      'Tente novamente em alguns instantes.':
+          'Inténtalo de nuevo en unos instantes.',
+      'Use exatamente o mesmo e-mail cadastrado. Se a mensagem não chegar, confira Spam, Lixeira e Promoções.':
+          'Usa exactamente el mismo correo registrado. Si el mensaje no llega, revisa Spam, Papelera y Promociones.',
+      'Use o formato DD/MM/AAAA.': 'Usa el formato DD/MM/AAAA.',
+      'Use seu e-mail e sua senha cadastrados para continuar.':
+          'Usa tu correo y contraseña registrados para continuar.',
     },
   };
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override

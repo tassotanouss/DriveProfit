@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/currency_scope.dart';
+import '../../../core/widgets/widgets.dart';
 import '../../home/pages/home_page.dart';
 import '../pages/firebase_setup_required_page.dart';
 import '../pages/login_page.dart';
@@ -58,7 +59,8 @@ class _AuthGateState extends State<AuthGate> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            backgroundColor: AppColors.background,
+            body: Center(child: AppLoadingIndicator()),
           );
         }
 
