@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
+import 'animated_number.dart';
 import 'app_card.dart';
 
 /// Célula de métrica para grades bento.
@@ -12,6 +13,9 @@ class MetricTile extends StatelessWidget {
     this.icon,
     this.valueColor,
     this.caption,
+    this.numericValue,
+    this.format,
+    this.badge,
   });
 
   final String label;
@@ -19,6 +23,13 @@ class MetricTile extends StatelessWidget {
   final IconData? icon;
   final Color? valueColor;
   final String? caption;
+
+  /// Com [numericValue] e [format], o valor faz contagem animada.
+  final double? numericValue;
+  final String Function(double value)? format;
+
+  /// Linha extra sob o valor (ex.: [DeltaBadge]).
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -49,12 +60,22 @@ class MetricTile extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                maxLines: 1,
-                style: AppTypography.metric.copyWith(color: valueColor),
-              ),
+              child: numericValue != null && format != null
+                  ? AnimatedNumber(
+                      value: numericValue!,
+                      format: format!,
+                      style: AppTypography.metric.copyWith(color: valueColor),
+                    )
+                  : Text(
+                      value,
+                      maxLines: 1,
+                      style: AppTypography.metric.copyWith(color: valueColor),
+                    ),
             ),
+            if (badge != null) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              badge!,
+            ],
             if (caption != null) ...[
               const SizedBox(height: AppSpacing.xxs),
               Text(caption!, style: AppTypography.caption),

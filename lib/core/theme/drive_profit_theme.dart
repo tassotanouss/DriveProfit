@@ -9,16 +9,25 @@ export 'app_tokens.dart';
 /// os tokens diretamente; este tema cobre os widgets nativos que ainda
 /// aparecem (date picker, dropdown, scrollbars, seleção de texto etc.).
 abstract final class DriveProfitTheme {
-  static const SystemUiOverlayStyle systemOverlay = SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
-    systemNavigationBarColor: AppColors.background,
-    systemNavigationBarIconBrightness: Brightness.light,
-  );
+  /// Barras do sistema acompanhando o tema ativo.
+  static SystemUiOverlayStyle get systemOverlay {
+    final dark = AppColors.isDark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: AppColors.background,
+      systemNavigationBarIconBrightness: dark
+          ? Brightness.light
+          : Brightness.dark,
+    );
+  }
 
-  static ThemeData darkTheme() {
-    const colorScheme = ColorScheme.dark(
+  /// Tema Material da paleta ativa ([AppColors.palette]).
+  static ThemeData build() {
+    final brightness = AppColors.palette.brightness;
+    final colorScheme = ColorScheme(
+      brightness: brightness,
       primary: AppColors.accent,
       onPrimary: AppColors.onAccent,
       secondary: AppColors.accent,
@@ -34,12 +43,13 @@ abstract final class DriveProfitTheme {
       outline: AppColors.border,
       outlineVariant: AppColors.border,
       error: AppColors.error,
-      onError: AppColors.onAccent,
+      onError: AppColors.isDark ? AppColors.onAccent : Colors.white,
     );
 
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: brightness,
+      fontFamily: AppTypography.fontFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       canvasColor: AppColors.background,
@@ -64,7 +74,7 @@ abstract final class DriveProfitTheme {
             bodyColor: AppColors.textPrimary,
             displayColor: AppColors.textPrimary,
           ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -74,8 +84,8 @@ abstract final class DriveProfitTheme {
         systemOverlayStyle: systemOverlay,
         titleTextStyle: AppTypography.headline,
       ),
-      iconTheme: const IconThemeData(color: AppColors.textSecondary, size: 22),
-      dividerTheme: const DividerThemeData(
+      iconTheme: IconThemeData(color: AppColors.textSecondary, size: 22),
+      dividerTheme: DividerThemeData(
         color: AppColors.border,
         thickness: 1,
         space: 1,
@@ -83,12 +93,12 @@ abstract final class DriveProfitTheme {
       dividerColor: AppColors.border,
       inputDecorationTheme: inputDecorationTheme,
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: AppColors.accent,
+        cursorColor: AppColors.accentForeground,
         selectionColor: AppColors.tint(AppColors.accent, 0.3),
-        selectionHandleColor: AppColors.accent,
+        selectionHandleColor: AppColors.accentForeground,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.accent,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: AppColors.accentForeground,
         linearTrackColor: AppColors.surfaceElevated,
         circularTrackColor: Colors.transparent,
       ),
@@ -99,8 +109,8 @@ abstract final class DriveProfitTheme {
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),
       ),
-      dialogTheme: const DialogThemeData(
-        backgroundColor: AppColors.surfaceElevated,
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.overlay,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.xlAll,
@@ -110,17 +120,17 @@ abstract final class DriveProfitTheme {
         contentTextStyle: AppTypography.callout,
       ),
       datePickerTheme: DatePickerThemeData(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppColors.overlay,
         surfaceTintColor: Colors.transparent,
-        headerBackgroundColor: AppColors.surfaceElevated,
+        headerBackgroundColor: AppColors.overlay,
         headerForegroundColor: AppColors.textPrimary,
         dividerColor: AppColors.border,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
-        todayBorder: const BorderSide(color: AppColors.accent),
+        todayBorder: BorderSide(color: AppColors.accentForeground),
         todayForegroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? AppColors.onAccent
-              : AppColors.accent,
+              : AppColors.accentForeground,
         ),
         dayForegroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -145,20 +155,20 @@ abstract final class DriveProfitTheme {
               : Colors.transparent,
         ),
         confirmButtonStyle: TextButton.styleFrom(
-          foregroundColor: AppColors.accent,
+          foregroundColor: AppColors.accentForeground,
         ),
         cancelButtonStyle: TextButton.styleFrom(
           foregroundColor: AppColors.textSecondary,
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.surfaceElevated,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.overlay,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: Color(0xB3000000),
+        modalBarrierColor: AppColors.scrim,
         showDragHandle: false,
       ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.surfaceElevated,
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.overlay,
         contentTextStyle: AppTypography.body,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
@@ -167,14 +177,14 @@ abstract final class DriveProfitTheme {
           side: BorderSide(color: AppColors.border),
         ),
       ),
-      popupMenuTheme: const PopupMenuThemeData(
-        color: AppColors.surfaceElevated,
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.overlay,
         surfaceTintColor: Colors.transparent,
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(AppColors.border),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
+      pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           TargetPlatform.android: FadeForwardsPageTransitionsBuilder(
             backgroundColor: AppColors.background,
@@ -186,7 +196,7 @@ abstract final class DriveProfitTheme {
     );
   }
 
-  static final InputDecorationTheme inputDecorationTheme = InputDecorationTheme(
+  static InputDecorationTheme get inputDecorationTheme => InputDecorationTheme(
     filled: true,
     fillColor: AppColors.surface,
     hintStyle: AppTypography.body.copyWith(color: AppColors.textTertiary),
@@ -209,7 +219,7 @@ abstract final class DriveProfitTheme {
     border: _outline(AppColors.border),
     enabledBorder: _outline(AppColors.border),
     disabledBorder: _outline(AppColors.backgroundSecondary),
-    focusedBorder: _outline(AppColors.accent, width: 1.5),
+    focusedBorder: _outline(AppColors.accentForeground, width: 1.5),
     errorBorder: _outline(AppColors.error),
     focusedErrorBorder: _outline(AppColors.error, width: 1.5),
   );

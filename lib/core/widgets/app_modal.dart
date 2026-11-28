@@ -15,7 +15,7 @@ Future<T?> showAppModal<T>({
     context: context,
     barrierDismissible: dismissible,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: const Color(0xB3000000),
+    barrierColor: AppColors.scrim,
     transitionDuration: reduced ? Duration.zero : AppMotion.base,
     pageBuilder: (dialogContext, _, _) => SafeArea(
       child: Center(
@@ -24,8 +24,8 @@ Future<T?> showAppModal<T>({
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Material(
-              color: AppColors.surfaceElevated,
-              shape: const RoundedRectangleBorder(
+              color: AppColors.overlay,
+              shape: RoundedRectangleBorder(
                 borderRadius: AppRadius.xlAll,
                 side: BorderSide(color: AppColors.border),
               ),

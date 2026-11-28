@@ -206,7 +206,7 @@ class _Bar extends StatelessWidget {
       color = selected ? AppColors.loss : AppColors.tint(AppColors.loss, 0.45);
     } else {
       color = selected
-          ? AppColors.accent
+          ? AppColors.accentForeground
           : AppColors.tint(AppColors.textSecondary, 0.22);
     }
 

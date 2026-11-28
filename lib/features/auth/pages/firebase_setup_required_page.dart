@@ -21,7 +21,7 @@ class FirebaseSetupRequiredPage extends StatelessWidget {
       title: 'Autenticação pronta para Firebase',
       subtitle: 'DriveProfit',
       children: [
-        const Text(
+        Text(
           'O app já foi preparado para cadastro, login, reset de senha e sessão persistente. '
           'Falta conectar este projeto ao seu projeto Firebase para a autenticação funcionar em produção.',
           style: AppTypography.callout,

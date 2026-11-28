@@ -1,5 +1,6 @@
 import 'package:app/core/localization/app_locale_scope.dart';
 import 'package:app/core/localization/app_localizations.dart';
+import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/theme/drive_profit_theme.dart';
 import 'package:app/core/utils/currency_scope.dart';
 import 'package:app/core/widgets/app_select_field.dart';
@@ -24,7 +25,7 @@ void main() {
         child: CurrencyScope(
           controller: currencyController,
           child: MaterialApp(
-            theme: DriveProfitTheme.darkTheme(),
+            theme: DriveProfitTheme.build(),
             locale: localeController.value,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -56,16 +57,19 @@ void main() {
       final localeController = await AppLocaleController.load();
 
       await tester.pumpWidget(
-        AppLocaleScope(
-          controller: localeController,
-          child: CurrencyScope(
-            controller: currencyController,
-            child: MaterialApp(
-              theme: DriveProfitTheme.darkTheme(),
-              locale: localeController.value,
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: const HomePage(),
+        AppThemeScope(
+          controller: AppThemeController(ThemeMode.dark),
+          child: AppLocaleScope(
+            controller: localeController,
+            child: CurrencyScope(
+              controller: currencyController,
+              child: MaterialApp(
+                theme: DriveProfitTheme.build(),
+                locale: localeController.value,
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                home: const HomePage(),
+              ),
             ),
           ),
         ),

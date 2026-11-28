@@ -106,7 +106,7 @@ class _AppPressableState extends State<AppPressable> {
                 decoration: BoxDecoration(
                   borderRadius: widget.borderRadius,
                   border: _focused
-                      ? Border.all(color: AppColors.accent, width: 2)
+                      ? Border.all(color: AppColors.accentForeground, width: 2)
                       : null,
                 ),
                 child: widget.child,

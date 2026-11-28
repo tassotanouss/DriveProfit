@@ -84,11 +84,7 @@ class LanguageButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              AppIcons.language,
-              size: 16,
-              color: AppColors.textSecondary,
-            ),
+            Icon(AppIcons.language, size: 16, color: AppColors.textSecondary),
             const SizedBox(width: AppSpacing.xs - 2),
             Text(
               locale.languageCode.toUpperCase(),

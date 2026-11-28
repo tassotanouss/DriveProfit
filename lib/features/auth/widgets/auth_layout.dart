@@ -111,15 +111,11 @@ class BrandMark extends StatelessWidget {
           Container(
             width: 28,
             height: 28,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.accent,
               borderRadius: AppRadius.smAll,
             ),
-            child: const Icon(
-              AppIcons.profit,
-              size: 18,
-              color: AppColors.onAccent,
-            ),
+            child: Icon(AppIcons.profit, size: 18, color: AppColors.onAccent),
           ),
           const SizedBox(width: AppSpacing.xs + 2),
           Text(

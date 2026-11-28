@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_preferences.dart';
+import 'money_input_formatter.dart';
 
 class CurrencyConfig {
   const CurrencyConfig({
@@ -30,6 +32,15 @@ class CurrencyConfig {
 
     return formatter.format(value);
   }
+
+  /// Máscara de dinheiro para campos de valor nesta moeda.
+  List<TextInputFormatter> get moneyFormatters => [
+    MoneyInputFormatter(locale: locale),
+  ];
+
+  /// Valor salvo formatado para o campo mascarado ('' quando zero/vazio).
+  String maskedInput(double? value) =>
+      MoneyInputFormatter.formatValue(value, locale: locale);
 
   String inputExample(num value, {int decimalDigits = 2}) {
     return 'Ex.: ${formatInput(value, decimalDigits: decimalDigits)}';

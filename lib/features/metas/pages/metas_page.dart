@@ -54,6 +54,9 @@ class _MetasPageState extends State<MetasPage> {
     return CurrencyScope.of(context).format(valor);
   }
 
+  String campoMoeda(double valor) =>
+      CurrencyScope.of(context).maskedInput(valor);
+
   int diasNoMesAtual() {
     final agora = DateTime.now();
     return DateTime(agora.year, agora.month + 1, 0).day;
@@ -67,8 +70,8 @@ class _MetasPageState extends State<MetasPage> {
       metaMensal = mensal;
       metaDiaria = mensal / diasMes;
       metaSemanal = mensal / 4;
-      diariaController.text = metaDiaria.toStringAsFixed(2);
-      semanalController.text = metaSemanal.toStringAsFixed(2);
+      diariaController.text = campoMoeda(metaDiaria);
+      semanalController.text = campoMoeda(metaSemanal);
     });
   }
 
@@ -79,8 +82,8 @@ class _MetasPageState extends State<MetasPage> {
       metaSemanal = semanal;
       metaDiaria = semanal / 7;
       metaMensal = semanal * 4;
-      diariaController.text = metaDiaria.toStringAsFixed(2);
-      mensalController.text = metaMensal.toStringAsFixed(2);
+      diariaController.text = campoMoeda(metaDiaria);
+      mensalController.text = campoMoeda(metaMensal);
     });
   }
 
@@ -92,8 +95,8 @@ class _MetasPageState extends State<MetasPage> {
       metaDiaria = diaria;
       metaSemanal = diaria * 7;
       metaMensal = diaria * diasMes;
-      semanalController.text = metaSemanal.toStringAsFixed(2);
-      mensalController.text = metaMensal.toStringAsFixed(2);
+      semanalController.text = campoMoeda(metaSemanal);
+      mensalController.text = campoMoeda(metaMensal);
     });
   }
 
@@ -161,15 +164,9 @@ class _MetasPageState extends State<MetasPage> {
       metaMensal = prefs.getDouble('metaMensal') ?? 0;
       possuiMetasSalvas = metaDiaria > 0 || metaSemanal > 0 || metaMensal > 0;
 
-      diariaController.text = metaDiaria == 0
-          ? ''
-          : metaDiaria.toStringAsFixed(2);
-      semanalController.text = metaSemanal == 0
-          ? ''
-          : metaSemanal.toStringAsFixed(2);
-      mensalController.text = metaMensal == 0
-          ? ''
-          : metaMensal.toStringAsFixed(2);
+      diariaController.text = campoMoeda(metaDiaria);
+      semanalController.text = campoMoeda(metaSemanal);
+      mensalController.text = campoMoeda(metaMensal);
     });
   }
 
@@ -198,7 +195,7 @@ class _MetasPageState extends State<MetasPage> {
     final autovalidate = tentouSalvar
         ? AutovalidateMode.onUserInteraction
         : AutovalidateMode.disabled;
-    const teclado = TextInputType.numberWithOptions(decimal: true);
+    const teclado = TextInputType.number;
 
     return ScreenContainer(
       title: tr('Metas'),
@@ -230,6 +227,7 @@ class _MetasPageState extends State<MetasPage> {
                 autovalidateMode: autovalidate,
                 keyboardType: teclado,
                 prefixText: currency.inputPrefix,
+                inputFormatters: currency.moneyFormatters,
                 validator: validarMeta,
                 onChanged: (_) => calcularAPartirDaMetaDiaria(),
               ),
@@ -240,6 +238,7 @@ class _MetasPageState extends State<MetasPage> {
                 autovalidateMode: autovalidate,
                 keyboardType: teclado,
                 prefixText: currency.inputPrefix,
+                inputFormatters: currency.moneyFormatters,
                 validator: validarMeta,
                 onChanged: (_) => calcularAPartirDaMetaSemanal(),
               ),
@@ -251,6 +250,7 @@ class _MetasPageState extends State<MetasPage> {
                 keyboardType: teclado,
                 textInputAction: TextInputAction.done,
                 prefixText: currency.inputPrefix,
+                inputFormatters: currency.moneyFormatters,
                 validator: validarMeta,
                 onChanged: (_) => calcularAPartirDaMetaMensal(),
               ),

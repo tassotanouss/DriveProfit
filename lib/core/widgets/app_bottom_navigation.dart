@@ -34,7 +34,7 @@ class AppBottomNavigation extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.background,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
@@ -103,7 +103,9 @@ class _NavButton extends StatelessWidget {
               child: Icon(
                 selected ? item.activeIcon : item.icon,
                 size: 22,
-                color: selected ? AppColors.accent : AppColors.textTertiary,
+                color: selected
+                    ? AppColors.accentForeground
+                    : AppColors.textTertiary,
               ),
             ),
             const SizedBox(height: AppSpacing.xxs),

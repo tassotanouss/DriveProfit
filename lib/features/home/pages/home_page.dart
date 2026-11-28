@@ -56,7 +56,7 @@ class _HomePageState extends State<HomePage> {
           body: IndexedStack(
             index: currentIndex,
             children: [
-              DashboardPage(key: _dashboardKey),
+              DashboardPage(key: _dashboardKey, onNavigateTab: _select),
               LancamentosPage(key: _lancamentosKey),
               RelatoriosPage(key: _relatoriosKey),
               MetasPage(key: _metasKey),

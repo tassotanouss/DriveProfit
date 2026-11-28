@@ -82,11 +82,16 @@ class _CustosFixosPageState extends State<CustosFixosPage> {
 
     if (!mounted) return;
 
-    parcelaController.text = prefs.getString('parcela') ?? '';
-    seguroController.text = prefs.getString('seguro') ?? '';
-    ipvaController.text = prefs.getString('ipva') ?? '';
-    manutencaoController.text = prefs.getString('manutencao') ?? '';
-    outrosController.text = prefs.getString('outros') ?? '';
+    final currency = CurrencyScope.of(context);
+    // Normaliza valores antigos (ex.: "1500") para o formato da máscara.
+    String campo(String chave) => currency.maskedInput(
+      FormValidators.parseDecimal(prefs.getString(chave) ?? ''),
+    );
+    parcelaController.text = campo('parcela');
+    seguroController.text = campo('seguro');
+    ipvaController.text = campo('ipva');
+    manutencaoController.text = campo('manutencao');
+    outrosController.text = campo('outros');
 
     setState(() {
       possuiCustosSalvos = [
@@ -215,9 +220,10 @@ class _CustosFixosPageState extends State<CustosFixosPage> {
       hint: hint,
       controller: controller,
       helperText: helper,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: TextInputType.number,
       textInputAction: action,
       prefixText: currency.inputPrefix,
+      inputFormatters: currency.moneyFormatters,
       autovalidateMode: tentouSalvar
           ? AutovalidateMode.onUserInteraction
           : AutovalidateMode.disabled,

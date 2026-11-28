@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/localization/app_localizations.dart';
@@ -162,21 +163,16 @@ class _LancamentosPageState extends State<LancamentosPage>
   }
 
   void preencherFormulario(LancamentoModel item) {
-    faturamentoController.text = item.faturamento == 0
-        ? ''
-        : item.faturamento.toStringAsFixed(2);
+    final currency = CurrencyScope.of(context);
+    faturamentoController.text = currency.maskedInput(item.faturamento);
     kmInicialController.text = item.kmInicial?.toStringAsFixed(1) ?? '';
     kmFinalController.text = item.kmFinal?.toStringAsFixed(1) ?? '';
     corridasController.text = item.corridas == 0
         ? ''
         : item.corridas.toString();
     horasController.text = item.horas;
-    combustivelController.text = item.combustivel == 0
-        ? ''
-        : item.combustivel.toStringAsFixed(2);
-    extrasController.text = item.extras == 0
-        ? ''
-        : item.extras.toStringAsFixed(2);
+    combustivelController.text = currency.maskedInput(item.combustivel);
+    extrasController.text = currency.maskedInput(item.extras);
 
     setState(() {
       lancamentoEmEdicao = item;
@@ -419,24 +415,37 @@ class _LancamentosPageState extends State<LancamentosPage>
     }
   }
 
-  Future<void> confirmarExclusao(LancamentoModel item) async {
+  Future<bool> pedirConfirmacaoExclusao(LancamentoModel item) {
     final tr = AppLocalizations.of(context).text;
 
-    final confirmar = await showAppConfirmDialog(
+    return showAppConfirmDialog(
       context: context,
       title: tr('Excluir lançamento'),
       message: tr(
-        'Deseja excluir o lançamento de {date}? Essa ação não poderá ser desfeita.',
+        'Deseja excluir o lançamento de {date}? Você poderá desfazer logo em seguida.',
         params: {'date': formatarData(item.data)},
       ),
       confirmLabel: tr('Excluir'),
       cancelLabel: tr('Cancelar'),
       destructive: true,
     );
+  }
 
-    if (!confirmar || !mounted) {
-      return;
-    }
+  Future<void> confirmarExclusao(LancamentoModel item) async {
+    final confirmar = await pedirConfirmacaoExclusao(item);
+    if (!confirmar || !mounted) return;
+    await excluirLancamento(item);
+  }
+
+  /// Remove o lançamento e oferece "Desfazer" no toast.
+  Future<void> excluirLancamento(LancamentoModel item) async {
+    final tr = AppLocalizations.of(context).text;
+
+    // Some da lista na hora (necessário para o Dismissible).
+    setState(() {
+      historico = historico.where((r) => r.data != item.data).toList();
+      existeLancamentoHoje = historico.any((r) => r.data == hojeFormatado);
+    });
 
     final prefs = await AppPreferences.load();
     final listaString = prefs.getStringList('lancamentos') ?? [];
@@ -466,6 +475,36 @@ class _LancamentosPageState extends State<LancamentosPage>
       context,
       message: tr(
         'O lançamento de {date} foi removido do histórico.',
+        params: {'date': formatarData(item.data)},
+      ),
+      actionLabel: tr('Desfazer'),
+      onAction: () => restaurarLancamento(item),
+    );
+  }
+
+  Future<void> restaurarLancamento(LancamentoModel item) async {
+    final prefs = await AppPreferences.load();
+    final listaString = prefs.getStringList('lancamentos') ?? [];
+    final lista = listaString
+        .map((registro) => LancamentoModel.fromJson(jsonDecode(registro)))
+        .toList();
+
+    if (!lista.any((registro) => registro.data == item.data)) {
+      lista.add(item);
+      await prefs.setStringList(
+        'lancamentos',
+        lista.map((registro) => jsonEncode(registro.toJson())).toList(),
+      );
+    }
+
+    await carregarHistorico();
+    if (!mounted) return;
+
+    final tr = AppLocalizations.of(context).text;
+    AppToast.show(
+      context,
+      message: tr(
+        'Lançamento de {date} restaurado.',
         params: {'date': formatarData(item.data)},
       ),
     );
@@ -608,6 +647,7 @@ class _LancamentosPageState extends State<LancamentosPage>
     ),
     String? prefixText,
     String? helperText,
+    List<TextInputFormatter>? inputFormatters,
     double bottomSpacing = AppSpacing.md,
   }) {
     return AppTextField(
@@ -618,6 +658,7 @@ class _LancamentosPageState extends State<LancamentosPage>
       validator: validator,
       prefixText: prefixText,
       helperText: helperText,
+      inputFormatters: inputFormatters,
       bottomSpacing: bottomSpacing,
       autovalidateMode: tentouSalvar
           ? AutovalidateMode.onUserInteraction
@@ -764,7 +805,7 @@ class _LancamentosPageState extends State<LancamentosPage>
       '${item.km.toStringAsFixed(0)} km',
     ].join('  ·  ');
 
-    return AppListItem(
+    final linha = AppListItem(
       title: formatarData(item.data),
       subtitle: item.parcial
           ? tr('Registro parcial salvo com o KM inicial.')
@@ -780,6 +821,42 @@ class _LancamentosPageState extends State<LancamentosPage>
         ),
       ),
       onTap: () => abrirDetalhes(item),
+    );
+
+    return Dismissible(
+      key: ValueKey('lancamento-${item.data}'),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => pedirConfirmacaoExclusao(item),
+      onDismissed: (_) => excluirLancamento(item),
+      background: ColoredBox(
+        color: AppColors.error,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr('Excluir'),
+                  style: AppTypography.bodyStrong.copyWith(
+                    color: AppColors.isDark
+                        ? AppColors.background
+                        : Colors.white,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  AppIcons.delete,
+                  size: 20,
+                  color: AppColors.isDark ? AppColors.background : Colors.white,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      child: linha,
     );
   }
 
@@ -801,7 +878,7 @@ class _LancamentosPageState extends State<LancamentosPage>
         subtitle: historico.isEmpty
             ? null
             : tr(
-                'Consulte os dias anteriores, edite registros antigos e exclua o que não fizer mais sentido.',
+                'Toque para ver detalhes. Deslize para a esquerda para excluir.',
               ),
       ),
       if (historico.length > 5) ...[
@@ -927,6 +1004,8 @@ class _LancamentosPageState extends State<LancamentosPage>
                 hint: currency.inputExample(400),
                 controller: faturamentoController,
                 prefixText: currency.inputPrefix,
+                keyboardType: TextInputType.number,
+                inputFormatters: currency.moneyFormatters,
                 helperText: tr(
                   'Valor total recebido antes de descontar custos.',
                 ),
@@ -998,6 +1077,8 @@ class _LancamentosPageState extends State<LancamentosPage>
                 hint: currency.inputExample(120.5),
                 controller: combustivelController,
                 prefixText: currency.inputPrefix,
+                keyboardType: TextInputType.number,
+                inputFormatters: currency.moneyFormatters,
                 helperText: tr('Some os abastecimentos do período.'),
                 validator: validarMoedaOpcional,
               ),
@@ -1006,6 +1087,8 @@ class _LancamentosPageState extends State<LancamentosPage>
                 hint: currency.inputExample(15),
                 controller: extrasController,
                 prefixText: currency.inputPrefix,
+                keyboardType: TextInputType.number,
+                inputFormatters: currency.moneyFormatters,
                 helperText: tr(
                   'Inclua pedágio, lavagem ou outras despesas variáveis.',
                 ),

@@ -282,7 +282,7 @@ class _RelatoriosPageState extends State<RelatoriosPage>
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     AppIcons.calendar,
                     size: 16,
                     color: AppColors.textTertiary,
@@ -325,6 +325,40 @@ class _RelatoriosPageState extends State<RelatoriosPage>
     }).toList();
   }
 
+  Map<int, double> lucroPorDiaDoMes() {
+    final mapa = <int, double>{};
+    for (final item in lancamentosFiltrados) {
+      if (item.parcial) continue;
+      final data = DateTime.parse(item.data);
+      mapa[data.day] = (mapa[data.day] ?? 0) + item.lucro;
+    }
+    return mapa;
+  }
+
+  List<String> rotulosDiasDaSemana() {
+    final locale = AppLocalizations.dateLocaleOf(context);
+    // 2024-01-01 foi uma segunda-feira.
+    return List.generate(7, (i) {
+      final dia = DateTime(2024, 1, 1 + i);
+      return DateFormat('EEEEE', locale).format(dia).toUpperCase();
+    });
+  }
+
+  String rotuloDiaCompleto(DateTime data) {
+    final locale = AppLocalizations.dateLocaleOf(context);
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final pattern = languageCode == 'en' ? 'MMMM d' : "d 'de' MMMM";
+    return DateFormat(pattern, locale).format(data);
+  }
+
+  void abrirDia(DateTime data) {
+    setState(() {
+      filtroSelecionado = 'dia';
+      dataSelecionada = data;
+    });
+    aplicarFiltro();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = AppLocalizations.of(context).text;
@@ -364,8 +398,9 @@ class _RelatoriosPageState extends State<RelatoriosPage>
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      formatarMoeda(lucroLiquido),
+                    child: AnimatedNumber(
+                      value: lucroLiquido,
+                      format: formatarMoeda,
                       style: AppTypography.display.copyWith(
                         color: negativo
                             ? AppColors.loss
@@ -389,21 +424,29 @@ class _RelatoriosPageState extends State<RelatoriosPage>
                 icon: AppIcons.revenue,
                 label: tr('Faturamento'),
                 value: formatarMoeda(faturamento),
+                numericValue: faturamento,
+                format: formatarMoeda,
               ),
               MetricTile(
                 icon: AppIcons.expense,
                 label: tr('Despesas totais'),
                 value: formatarMoeda(despesasTotais),
+                numericValue: despesasTotais,
+                format: formatarMoeda,
               ),
               MetricTile(
                 icon: AppIcons.calendar,
                 label: tr('Média por dia'),
                 value: formatarMoeda(mediaPorDia),
+                numericValue: mediaPorDia,
+                format: formatarMoeda,
               ),
               MetricTile(
                 icon: AppIcons.time,
                 label: tr('Por hora'),
                 value: formatarMoeda(porHora),
+                numericValue: porHora,
+                format: formatarMoeda,
               ),
             ],
           ),
@@ -427,6 +470,24 @@ class _RelatoriosPageState extends State<RelatoriosPage>
               ),
             ],
           ),
+          if (filtroSelecionado == 'mes') ...[
+            SectionHeader(
+              title: tr('Calendário de lucro'),
+              subtitle: tr('Toque em um dia para ver os detalhes.'),
+            ),
+            AppCard(
+              child: ProfitCalendar(
+                month: mesSelecionado,
+                values: lucroPorDiaDoMes(),
+                weekdayLabels: rotulosDiasDaSemana(),
+                formatValue: formatarMoeda,
+                dayLabel: rotuloDiaCompleto,
+                onDayTap: abrirDia,
+                lessLabel: tr('Menos'),
+                moreLabel: tr('Mais'),
+              ),
+            ),
+          ],
           if (filtroSelecionado != 'dia') ...[
             SectionHeader(title: tr('Lucro acumulado')),
             AppCard(

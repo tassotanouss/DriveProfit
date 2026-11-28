@@ -152,9 +152,9 @@ Future<T?> showAppSelectSheet<T>({
                       child: Text(option.label, style: AppTypography.body),
                     ),
                     if (option.value == selected)
-                      const Icon(
+                      Icon(
                         AppIcons.check,
-                        color: AppColors.accent,
+                        color: AppColors.accentForeground,
                         size: 20,
                       ),
                   ],

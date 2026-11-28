@@ -53,7 +53,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                  color: AppColors.overlay,
                   borderRadius: AppRadius.smAll,
                   border: Border.all(color: AppColors.border),
                 ),

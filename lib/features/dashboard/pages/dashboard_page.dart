@@ -10,9 +10,13 @@ import '../../../core/utils/tab_reloadable.dart';
 import '../../../core/utils/custos_fixos_helper.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/lancamento_model.dart';
+import '../../custos_fixos/pages/custos_fixos_page.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, this.onNavigateTab});
+
+  /// Troca a aba da Home (1 = Lançamentos, 3 = Metas).
+  final ValueChanged<int>? onNavigateTab;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -49,6 +53,15 @@ class _DashboardPageState extends State<DashboardPage>
 
   List<LancamentoModel> ultimos7Dias = [];
 
+  bool temLancamentos = false;
+  bool lancamentoHojeExiste = false;
+
+  // Comparativos
+  double lucroOntem = 0;
+  double lucroSemanaPassada = 0;
+  int corridasOntem = 0;
+  double kmOntem = 0;
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +93,20 @@ class _DashboardPageState extends State<DashboardPage>
     final lancamentoHojeLista = lista
         .where((item) => item.data == dataHoje)
         .toList();
+
+    LancamentoModel? lancamentoDoDia(DateTime dia) {
+      final chave = DateFormat('yyyy-MM-dd').format(dia);
+      for (final item in lista) {
+        if (item.data == chave) return item;
+      }
+      return null;
+    }
+
+    final hojeBase = DateTime(agora.year, agora.month, agora.day);
+    final ontem = lancamentoDoDia(hojeBase.subtract(const Duration(days: 1)));
+    final semanaPassada = lancamentoDoDia(
+      hojeBase.subtract(const Duration(days: 7)),
+    );
 
     double somaSemana = 0;
     double somaMesFaturamento = 0;
@@ -167,6 +194,13 @@ class _DashboardPageState extends State<DashboardPage>
       lucroMedioDiarioNecessario = lucroDiarioNecessario;
 
       ultimos7Dias = ultimos7;
+
+      temLancamentos = lista.isNotEmpty;
+      lancamentoHojeExiste = lancamentoHojeLista.isNotEmpty;
+      lucroOntem = ontem?.lucro ?? 0;
+      lucroSemanaPassada = semanaPassada?.lucro ?? 0;
+      corridasOntem = ontem?.corridas ?? 0;
+      kmOntem = ontem?.km ?? 0;
 
       if (lancamentoHojeLista.isNotEmpty) {
         final hoje = lancamentoHojeLista.first;
@@ -284,8 +318,9 @@ class _DashboardPageState extends State<DashboardPage>
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              formatarMoeda(lucroHoje),
+            child: AnimatedNumber(
+              value: lucroHoje,
+              format: formatarMoeda,
               style: AppTypography.display.copyWith(
                 color: negativo ? AppColors.loss : AppColors.textPrimary,
               ),
@@ -299,6 +334,27 @@ class _DashboardPageState extends State<DashboardPage>
             ),
             style: AppTypography.callout,
           ),
+          if (lancamentoHojeExiste) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.xxs,
+              children: [
+                DeltaBadge(
+                  current: lucroHoje,
+                  previous: lucroOntem,
+                  label: tr('vs. ontem'),
+                  emptyLabel: tr('Sem lançamento ontem'),
+                ),
+                DeltaBadge(
+                  current: lucroHoje,
+                  previous: lucroSemanaPassada,
+                  label: tr('vs. semana passada'),
+                  emptyLabel: tr('Sem dado da semana passada'),
+                ),
+              ],
+            ),
+          ],
           if (metaDiaria > 0) ...[
             const SizedBox(height: AppSpacing.lg),
             AppProgressBar(value: progresso, semanticLabel: tr('Meta diária')),
@@ -378,7 +434,7 @@ class _DashboardPageState extends State<DashboardPage>
             const SizedBox(height: AppSpacing.sm),
             AppProgressBar(
               value: progresso,
-              color: concluiu ? AppColors.success : AppColors.accent,
+              color: concluiu ? AppColors.success : AppColors.accentForeground,
               semanticLabel: titulo,
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -465,6 +521,139 @@ class _DashboardPageState extends State<DashboardPage>
     );
   }
 
+  Future<void> abrirCustosFixos() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CustosFixosPage()),
+    );
+    await carregarDashboard();
+  }
+
+  bool get possuiMeta => metaDiaria > 0 || metaSemanal > 0 || metaMensal > 0;
+
+  bool get configuracaoCompleta =>
+      totalMensalCustosFixos > 0 && possuiMeta && temLancamentos;
+
+  Widget _primeiroUso(Translate tr) {
+    final passos = [
+      (
+        titulo: tr('Cadastre seus custos fixos'),
+        detalhe: tr('Parcela, seguro, IPVA e manutenção do mês.'),
+        feito: totalMensalCustosFixos > 0,
+        acao: abrirCustosFixos,
+      ),
+      (
+        titulo: tr('Defina uma meta'),
+        detalhe: tr('Diária, semanal ou mensal: o app calcula as outras.'),
+        feito: possuiMeta,
+        acao: () => widget.onNavigateTab?.call(3),
+      ),
+      (
+        titulo: tr('Registre seu primeiro dia'),
+        detalhe: tr('Faturamento, corridas, KM e gastos do turno.'),
+        feito: temLancamentos,
+        acao: () => widget.onNavigateTab?.call(1),
+      ),
+    ];
+    final concluidos = passos.where((p) => p.feito).length;
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      AppIcons.checklist,
+                      size: 18,
+                      color: AppColors.accentForeground,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        tr('Primeiros passos'),
+                        style: AppTypography.headline,
+                      ),
+                    ),
+                    Text(
+                      '$concluidos/${passos.length}',
+                      style: AppTypography.label,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppProgressBar(
+                  value: concluidos / passos.length,
+                  semanticLabel: tr('Primeiros passos'),
+                ),
+              ],
+            ),
+          ),
+          for (final passo in passos)
+            AppListItem(
+              icon: passo.feito ? AppIcons.success : AppIcons.pending,
+              title: passo.titulo,
+              subtitle: passo.detalhe,
+              onTap: passo.feito ? null : passo.acao,
+              trailing: passo.feito
+                  ? Text(
+                      tr('Feito'),
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.success,
+                      ),
+                    )
+                  : null,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lembreteHoje(Translate tr) {
+    return AppCard(
+      variant: AppCardVariant.outlined,
+      child: Row(
+        children: [
+          Icon(AppIcons.calendar, size: 20, color: AppColors.textSecondary),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Você ainda não registrou hoje'),
+                  style: AppTypography.bodyStrong,
+                ),
+                Text(
+                  tr('Leva menos de um minuto.'),
+                  style: AppTypography.caption,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          AppButton(
+            label: tr('Registrar'),
+            size: AppButtonSize.compact,
+            expand: false,
+            onPressed: () => widget.onNavigateTab?.call(1),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = AppLocalizations.of(context).text;
@@ -473,9 +662,26 @@ class _DashboardPageState extends State<DashboardPage>
       title: tr('Hoje'),
       subtitle: formatarCabecalhoHoje(),
       onRefresh: carregarDashboard,
+      trailing: widget.onNavigateTab == null
+          ? null
+          : AppIconButton(
+              icon: AppIcons.add,
+              variant: AppIconButtonVariant.filled,
+              semanticLabel: lancamentoHojeExiste
+                  ? tr('Atualizar lançamento de hoje')
+                  : tr('Registrar hoje'),
+              onPressed: () => widget.onNavigateTab!(1),
+            ),
       children: carregando
           ? const [ScreenSkeleton()]
           : [
+              if (!configuracaoCompleta) ...[
+                _primeiroUso(tr),
+                const SizedBox(height: AppSpacing.sm),
+              ] else if (!lancamentoHojeExiste) ...[
+                _lembreteHoje(tr),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               _hero(tr),
               const SizedBox(height: AppSpacing.sm),
               BentoGrid(
@@ -484,11 +690,31 @@ class _DashboardPageState extends State<DashboardPage>
                     icon: AppIcons.rides,
                     label: tr('Corridas'),
                     value: corridasHoje.toString(),
+                    numericValue: corridasHoje.toDouble(),
+                    format: (v) => v.round().toString(),
+                    badge: lancamentoHojeExiste && corridasOntem > 0
+                        ? DeltaBadge(
+                            current: corridasHoje.toDouble(),
+                            previous: corridasOntem.toDouble(),
+                            label: tr('vs. ontem'),
+                            emptyLabel: '',
+                          )
+                        : null,
                   ),
                   MetricTile(
                     icon: AppIcons.distance,
                     label: tr('KM rodados'),
                     value: '${kmHoje.toStringAsFixed(1)} km',
+                    numericValue: kmHoje,
+                    format: (v) => '${v.toStringAsFixed(1)} km',
+                    badge: lancamentoHojeExiste && kmOntem > 0
+                        ? DeltaBadge(
+                            current: kmHoje,
+                            previous: kmOntem,
+                            label: tr('vs. ontem'),
+                            emptyLabel: '',
+                          )
+                        : null,
                   ),
                   MetricTile(
                     icon: AppIcons.time,
@@ -499,6 +725,8 @@ class _DashboardPageState extends State<DashboardPage>
                     icon: AppIcons.fixedCost,
                     label: tr('Custo fixo diário'),
                     value: formatarMoeda(custoDiario),
+                    numericValue: custoDiario,
+                    format: formatarMoeda,
                   ),
                 ],
               ),

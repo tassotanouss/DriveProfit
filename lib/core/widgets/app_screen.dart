@@ -69,8 +69,8 @@ class ScreenContainer extends StatelessWidget {
     if (onRefresh != null) {
       scroll = RefreshIndicator(
         onRefresh: onRefresh!,
-        color: AppColors.accent,
-        backgroundColor: AppColors.surfaceElevated,
+        color: AppColors.accentForeground,
+        backgroundColor: AppColors.overlay,
         child: scroll,
       );
     }

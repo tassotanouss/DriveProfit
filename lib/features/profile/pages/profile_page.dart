@@ -184,7 +184,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return ScreenContainer(
       title: tr('Perfil'),
       children: carregando
-          ? const [ScreenSkeleton()]
+          ? [ScreenSkeleton()]
           : [
               MergeSemantics(
                 child: Row(
@@ -201,7 +201,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: Text(
                         displayName[0].toUpperCase(),
                         style: AppTypography.title.copyWith(
-                          color: AppColors.accent,
+                          color: AppColors.accentForeground,
                         ),
                       ),
                     ),
@@ -233,6 +233,7 @@ class _ProfilePageState extends State<ProfilePage> {
               AppListGroup(
                 children: [
                   const LanguageSelectorField(),
+                  const ThemeSelectorField(),
                   AppListItem(
                     icon: AppIcons.fixedCost,
                     title: tr('Custos fixos'),
